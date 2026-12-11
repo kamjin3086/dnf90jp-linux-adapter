@@ -38,40 +38,52 @@ evidence/shots/           实测截图（选区/频道/角色选择、VM 路线�
 experiments/              VM 对照实验（Windows GUI 生命周期观测工具与说明）
 ```
 
-## 快速开始（Linux 主机）
+## 快速开始（只需准备 3 样东西）
 
-依赖：`wine`（≥ 11 Staging，含 WoW64）、`Xvfb`、`xdotool`、`curl`、`python3`。
+你要准备的：
 
-1. 准备资产（见下节），建立 Wine prefix 并放入：
-   - `C:\dnf\启动器`（1.7.6 服务端包 + MOD 目录）
-   - `C:\dnf\数据库`（control 状态与 SQLite 存档；首启自动生成）
-   - 客户端目录（完整客户端解包）
-2. 对 prefix 内 `arad-control.exe` 测试副本打 7 字节补丁（偏移与字节见 G1-RUNLOG §4）。
-3. 编辑 `tools/headless/arad.sh` 配置头（prefix 路径、客户端 Windows 路径、显示号），
-   把 `tools/wine_dpapi_decrypt.py` 放到对应位置。
-4. `arad.sh up`（首次含 MOD build，6–8 分钟；之后 35 秒级）。
-5. Steam Deck 游戏模式接法见 [deck-integration](docs/deck-integration-20261211.md) §3。
+1. `1.7.6-服务端.zip`（作者发布包，~239MB）
+2. 完整客户端目录（如 `完整客户端-2026-12-03 弓箭手添加`，~19GB）
+3. 本仓库 + **Release 里的预制环境包** `90jp-starter-176.tar.zst`（~440MB）：
+   已含打好的 `启动器`（含 7 字节补丁后的 arad-control.exe + MOD zip）、构建完成的 `数据库`
+   （存档/MOD 缓存/运行方案，空档无角色）、`windows/syswow64` 32 位系统 DLL 集
+   （普通 wineboot 不会装齐，32 位客户端必需 ——演练实测踩过的坑）。
 
-## 大文件资产准备（不在本仓库内）
+步骤（以 Steam Deck 桌面模式为例，任何 Linux 同理）：
 
-游戏本体与作者发布包未随仓库分发（体积与版权原因），需自行取得。全部应为
-**作者发布的 1.7.6 解包版**（本仓库结论仅对该版本验证有效）：
+```sh
+# 0) 装 wine（≥ Staging，含 WoW64）与 xdotool。Deck 推荐 Flatpak “Wine (Staging)”。
+#    Flatpak 版命令前缀：flatpak run --command=wine org.winehq.Wine
 
-| 资产 | 体积（实测） | 放置位置（prefix 内 Windows 路径） | 说明 |
-|---|---|---|---|
-| `1.7.6-服务端.zip` | 239 MB | 解出 `AradServer\启动器` → `C:\dnf\启动器` | 含启动器全套、`server/` patchs、内置 MOD 9 个 zip（`启动器\MOD\00-…08-*.zip`） |
-| 完整客户端（例：`完整客户端-2026-12-03 弓箭手添加`） | ~19 GB | 任意目录，`arad.sh` 的 `ARAD_CLIENT_DIR` 指向它 | 含 `ARAD.exe`、starter/bridge `patchs\`、`aradLog\` |
-| `背景视频-用于启动器图库添加.zip` | 108 MB | `启动器\arad-native-resources\`（可选） | 仅 GUI 启动器图库用，无头路线可不要 |
-| `MOD制作教程.zip` / `Arad90单机版本使用攻略.pdf` | 0.2 / 31 MB | 参考文档 | 作者原始文档 |
+# 1) 建全新 prefix
+export WINEPREFIX=$HOME/.wine-90jp
+wineboot -u
 
-要点：
-- MOD 的 9 个内置 zip 已在服务端包内（`启动器\MOD\`），control 的 `mods/unified/rescan` 直接识别；
-  首次 `build` 必须在**所有游戏服务停止**时进行，产出的 `Script.mod.pvf` 是 start-server 的硬前提。
-- 全新建库后需把 `mod.json` 的 `database_identity` 同步为新库的 `arad_sqlite_identity.database_id`
-  （`arad.sh` 现有 prefix 已一致；重建库时注意）。
-- 存档即 `C:\dnf\数据库\` 整目录（SQLite WAL），`arad.sh down` 已做 checkpoint，rsync 即完整备份。
-- 版权提示：客户端/服务端资源属原游戏权利方，解包版由作者分发与授权；本仓库只包含
-  自研脚本、分析与截图证据，不含任何游戏二进制。
+# 2) starter 包解开（提供 C:\dnf\启动器、C:\dnf\数据库、C:\windows\syswow64）
+tar -I zstd -xf 90jp-starter-176.tar.zst -C "$WINEPREFIX/drive_c"
+
+# 3) 客户端放到固定路径（必须是这个路径，启动器配置里固化了它）
+mkdir -p "$WINEPREFIX/drive_c/users/alt/Desktop/Games/dnf-90jp"
+cp -a 完整客户端目录 "$WINEPREFIX/drive_c/users/alt/Desktop/Games/dnf-90jp/DNF_JP_90_Full"
+
+# 4) 一条命令启动（首次约 10 分钟内；之后 35 秒到角色选择页，自动推进）
+cd 90jp-dnf-linux/tools/headless
+ARAD_PREFIX=$HOME/.wine-90jp ./arad.sh up          # Flatpak wine 加：WINE_CMD="flatpak run --command=wine org.winehq.Wine"
+
+./arad.sh status   # 查看运行状态
+./arad.sh down     # 干净停止（含存档 checkpoint）
+```
+
+首次建议桌面模式用真键鼠完成“创建角色”（XTEST 合成点击不响应该面板）；之后日常直接 `up` 选角进图。
+
+Steam Deck 游戏模式一键启动接法见 [deck-integration](docs/deck-integration-20261211.md) §3。
+
+## 大文件与来源
+
+- 上表三样东西都不入库（体积/版权）。游戏资源属原游戏权利方，1.7.6 解包版由作者分发；
+  本仓库只含自研脚本、文档与截图，不含游戏二进制；starter 包为同一作者发布的二进制 + 本地验证环境快照，仅自用分发。
+- 存档 = `C:\dnf\数据库\` 整目录（SQLite WAL）；`down` 后 rsync 即可完整备份/迁移（同 prefix 路径）。
+- 验证环境：wine-11.21 Staging；Proton 理论可用但实测背书是 Wine Staging。
 
 ## 已知限制
 

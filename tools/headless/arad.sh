@@ -18,7 +18,10 @@ ENVF=${ARAD_ENVF:-/tmp/arad.env}
 DISPLAY=${ARAD_DISPLAY:-:79}
 export WINEPREFIX=$PREFIX WINEDEBUG=-all DISPLAY
 export WINEDLLOVERRIDES=${WINEDLLOVERRIDES:-mscoree,mshtml=}
-DPAPI_TOOL=${ARAD_DPAPI_TOOL:-$HOME/Downloads/90jp-dnf/tools/wine_dpapi_decrypt.py}
+SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
+DPAPI_TOOL=${ARAD_DPAPI_TOOL:-$SCRIPT_DIR/../wine_dpapi_decrypt.py}
+# 自定义 wine 命令（如 Deck 上 flatpak wine：WINE_CMD="flatpak run --command=wine org.winehq.Wine"）
+WINE=${WINE_CMD:-wine64}
 
 C(){ curl -sk -m "${T:-30}" "$@"; }
 log(){ echo "[arad] $*"; }
@@ -40,7 +43,7 @@ start_ctl(){
     curl -sk -m 5 "$EP" -o /dev/null 2>/dev/null && { arm_presence; return 0; }
   fi
   pkill -f "[a]rad-control.exe -native" 2>/dev/null; pkill -f "[u]i/presence" 2>/dev/null; sleep 1
-  ( cd "$WINEDIR" && setsid nohup wine64 arad-control.exe -native=false \
+  ( cd "$WINEDIR" && setsid nohup $WINE arad-control.exe -native=false \
       -root "$SERVER_ROOT" -state-dir "$STATE_DIR" > "$LOG" 2>&1 < /dev/null & )
   for i in $(seq 1 40); do
     EP=$(grep -oE "https://127.0.0.1:[0-9]+" "$LOG" | head -1); [ -n "${EP:-}" ] && break; sleep 1
@@ -78,13 +81,18 @@ print(json.dumps({'revision':d['revision'],'collections':colls}))")
   G PUT /api/v1/mods/unified/selection "$body" >/dev/null
   local pf tr
   pf=$(L POST /api/v1/mods/unified/preflight '{}'); tr=$(echo "$pf" | python3 -c "import json,sys;print(json.load(sys.stdin).get('target_revision',''))" 2>/dev/null)
-  if [ -n "$tr" ] && ! grep -rl "input_key.\{0,3\}$tr" "$DB_POSIX/mod-config/"*/plans/desktop/ >/dev/null 2>&1; then
+  if [ -z "$tr" ]; then log "preflight 无 target_revision，按需要构建处理: $(echo $pf|head -c 120)"; fi
+  if [ -z "$tr" ] || ! grep -rl "input_key.\{0,3\}$tr" "$DB_POSIX/mod-config/"*/plans/desktop/ >/dev/null 2>&1; then
     log "需要构建 MOD（target=$tr）；确保服务已停止"
     [ "$(services_running)" = 1 ] && { L POST /api/v1/actions/stop-game '{}' >/dev/null; sleep 3; }
     G POST /api/v1/mods/unified/build '{}' >/dev/null
     for i in $(seq 1 120); do
-      local st; st=$(L GET /api/v1/launch-progress '{}' 10 | head -c 300)
-      grep -qE '"phase":"(NONE|done)"' <<<"$st" && break; sleep 5
+      local st; st=$(L GET /api/v1/mods/progress '' 10)
+      if grep -q '"done":true' <<<"$st"; then
+        grep -qE '"error":(null|"")' <<<"$st" || { log "MOD build 失败: $(echo "$st" | head -c 200)"; return 1; }
+        break
+      fi
+      sleep 5
     done
     log "MOD build 完成"
   fi
