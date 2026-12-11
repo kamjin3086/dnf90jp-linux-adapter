@@ -1,0 +1,2 @@
+$dirs=@("C:\Users\alt\EXP\AradServer\数据库\state\launcher","C:\Users\alt\EXP\AradServer\数据库\日志","C:\Users\alt\EXP\AradServer\数据库","C:\Users\alt\Desktop\Games\dnf-90jp\DNF_JP_90_Full\aradLog")
+foreach($d in $dirs){ "== $d"; Get-ChildItem $d -File -Recurse -EA SilentlyContinue | Where-Object {$_.LastWriteTime -gt (Get-Date).AddMinutes(-40) -and $_.Length -gt 0} | Sort-Object LastWriteTime -Desc | Select-Object -First 8 | ForEach-Object { $_.FullName + "|" + $_.Length } }

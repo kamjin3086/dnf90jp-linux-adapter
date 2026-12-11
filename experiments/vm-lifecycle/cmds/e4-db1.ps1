@@ -1,0 +1,5 @@
+$sql="$env:USERPROFILE\EXP\tools\sqlite3.exe"
+$db="file:C:\Users\alt\EXP\AradServer\数据库\arad.sqlite3?mode=ro"
+& $sql $db "select 'accounts='||(select count(*) from accounts)||' characters='||(select count(*) from characters)||' items='||(select count(*) from character_items);"
+& $sql $db "select * from arad_sqlite_identity;"
+& $sql $db "select key from runtime_configurations limit 10;"

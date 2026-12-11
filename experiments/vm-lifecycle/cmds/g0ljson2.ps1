@@ -1,0 +1,1 @@
+Get-ChildItem "C:\Users\alt\EXP\AradServer\数据库\state\launcher\local-config" -Recurse -Filter launcher.json | ForEach-Object { "## "+$_.Name+" in "+$_.Directory.Name; $j=(Get-Content $_.FullName -Raw | ConvertFrom-Json).value; "account=["+$j.account+"] token_len="+$j.token.Length+" client_dir="+$j.client_dir }
