@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=DNF 90JP(ARAD90) 管理页
+Name[zh_CN]=DNF 90JP(ARAD90) 管理页
+Comment=打开管理页：勾选/构建 MOD、启动服务、启动游戏、看日志
+Comment[zh_CN]=打开管理页：勾选/构建 MOD、启动服务、启动游戏、看日志
+Exec=/home/deck/Projects/dnf90jp-linux-adapter/deck/dnf-start.sh --web
+Path=/home/deck/Projects/dnf90jp-linux-adapter
+Icon=applications-games
+Terminal=false
+Categories=Game;
+Keywords=dnf;arad;dnf90jp;

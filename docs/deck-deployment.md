@@ -32,6 +32,10 @@
 
 ## 2. 游戏模式一键启动
 
+> 现成启动器见 [`deck/README.md`](../deck/README.md)：`deck/dnf-start.sh` 默认模式=游戏模式（自动起服务+客户端），
+> `--web` 模式=桌面管理页（勾选/构建 MOD）。桌面快捷方式用 `deck/install-desktop-shortcut.sh` 安装。
+> 下面的手写脚本仅作原理参考。
+
 把下面脚本存为 `~/play-90jp.sh`，在 Steam 里"添加非 Steam 程序"指向它：
 
 ```sh
