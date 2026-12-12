@@ -21,7 +21,9 @@ EOF
 }
 
 if [ -n "$CONTAINER" ]; then
-  boot_prefix(){ podman run --rm -e WINEPREFIX="$PREFIX" -e WINEDEBUG=-all -v "$HOME:$HOME" "$IMAGE" wine wineboot >/dev/null 2>&1; }
+  boot_prefix(){ podman run --rm -e WINEPREFIX="$PREFIX" -e WINEDEBUG=-all \
+      -e USER="${USER:-$(id -un)}" -e HOME="$HOME" \
+      -v "$HOME:$HOME" "$IMAGE" wine wineboot >/dev/null 2>&1; }
 elif [ "$WINE" = wine64 ] && ! command -v wine64 >/dev/null; then
   WINE="flatpak run --command=wine org.winehq.Wine"
   boot_prefix(){ $WINE wineboot >/dev/null 2>&1; }
