@@ -1,0 +1,21 @@
+# 大文件与运行产物（见 README「大文件资产准备」）——均不入库
+*.zip
+*.pdf
+*.avi
+*.mp4
+*.pvf
+*.sqlite3*
+*.img
+*.7z
+*.tar*
+pfx/
+prefix/
+client/
+完整客户端*/
+*.log
+
+# 运行期临时物
+shots-tmp/
+__pycache__/
+*.pyc
+.DS_Store

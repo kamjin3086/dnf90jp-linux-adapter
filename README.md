@@ -1,0 +1,91 @@
+# dnf90jp-linux-adapter
+
+在 Linux / Steam Deck 上运行 **Arad90（90JP）单机版**——基于官方网页登录版服务端，**零补丁**：
+不改任何程序二进制，用原版 Wine 即可。存档、MOD、GM、试衣间全部走服务端自带的浏览器管理页。
+
+> **原仓库地址**：<https://github.com/kamjin3086/dnf90jp-linux-adapter>
+> 本仓库不分发任何游戏二进制。若你从 zip 或分享获得本仓库，请回到上述地址获取更新与反馈。
+
+游玩流程：一键起服务 → 自动弹出浏览器管理页 → 点"启动服务" → 游戏窗口自动弹出 → 进图刷图。
+
+## 准备：上游资源（需自行获取）
+
+本仓库只是"适配层"，运行需要两个上游 zip（向服务端作者/发行渠道获取）：
+
+| 资源 | 用途 |
+|---|---|
+| `1.7.6-服务端-网页登录版.zip`（约 213MB） | 服务端 + 启动器（含全部 MOD） |
+| 完整客户端 zip（约 20GB，内含 `DNF_JP_90_Full/`） | 游戏客户端 |
+
+## 部署
+
+### 1. 装 Wine
+
+Steam Deck 桌面模式 → Discover → 安装 **Wine (Staging)**（Flatpak）。
+其他 Linux 发行版装系统 Wine（≥ 10，Staging 更佳），保证有 `wine64` 命令。
+
+### 2. 组装环境
+
+```bash
+./make-starter.sh "1.7.6-服务端-网页登录版.zip" "完整客户端.zip"
+```
+
+脚本做三件事：初始化 Wine prefix（`~/.wine-90jp`）→ 服务端解到 prefix 内 →
+客户端解到固定路径。全程只解压，不改任何文件内容。
+
+### 3. 启动
+
+```bash
+bash tools/web/arad-web.sh up
+```
+
+首次约 3 分钟（含 MOD 构建），之后约 1 分钟。浏览器自动弹出管理页，
+按页面指引：确认授权文字 → 选客户端目录 → 初始化 MOD → 启动服务 → 游戏窗口自动弹出。
+
+Deck 上 Wine 是 Flatpak 时：
+
+```bash
+WINE_CMD="flatpak run --command=wine net.zerody.WineStaging" \
+  bash tools/web/arad-web.sh up
+```
+
+停止一切：`bash tools/web/arad-web.sh down`
+
+## 日常游玩
+
+- **管理页**：`up` 后自动打开；丢了就去终端输出或日志里找 `http://127.0.0.1:<端口>/#<token>`
+- **进游戏**：窗口弹出后在选区页敲一下空格/回车进选角页；手柄经 Steam Input 映射键鼠即可
+- **建角色**：创建面板需要真实键鼠输入，建议首次部署时在桌面模式建一次，此后日常不再经过
+- **存档**：全在 `~/.wine-90jp/drive_c/webver/AradServer/数据库/`，拷走即备份
+- **选区页 5 分钟无操作客户端会正常自退**（防挂机），随时从管理页再启动
+
+## MOD
+
+管理页"模组设置"里有 69 个 mod / 9 个包，按依赖自动勾选。
+**改 MOD 组合须先"停止全部"**（构建只能在服务未启动时进行），改完重新"启动服务"。
+
+## 已知事项
+
+- 窗口固定 802×600，缩放/全屏由 gamescope（Deck）或 WM 处理
+- Flatpak 浏览器打不开管理页链接时，手动 `xdg-open` 或检查 portal 权限
+- Windows 上行为一致，Windows 用户可直接用官方启动器，无需本仓库
+
+## 仓库内容
+
+```
+make-starter.sh            # 从上游两个 zip 组装可运行环境
+tools/web/arad-web.sh      # Wine 包装脚本（up / down / status / restart）
+docs/                      # 方案说明、Deck 部署、历史存档（索引见 docs/README.md）
+evidence/shots/            # 各阶段验证截图
+```
+
+## 文档
+
+- [方案说明：架构与验证记录](docs/web-launcher.md)
+- [Steam Deck 部署与游戏模式](docs/deck-deployment.md)
+- [全部文档索引](docs/README.md)
+
+## 许可与致谢
+
+代码与文档以 [MIT](LICENSE) 开源。**本项目不含游戏本体**，游戏资源版权归原权利人所有。
+感谢 Arad90 单机版服务端作者提供网页登录版与开放的浏览器管理接口，使 Linux 侧无需任何补丁即可完整游玩。

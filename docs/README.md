@@ -1,0 +1,26 @@
+# 文档索引
+
+> 原仓库：<https://github.com/kamjin3086/dnf90jp-linux-adapter>
+
+## 当前方案
+
+| 文档 | 内容 |
+|---|---|
+| [web-launcher.md](web-launcher.md) | 网页登录版方案说明：架构、双端验证记录、已知坑 |
+| [deck-deployment.md](deck-deployment.md) | Steam Deck 部署、游戏模式一键启动、存档备份、崩溃恢复 |
+
+根目录 [README.md](../README.md) 是部署快速上手；以上两篇是深入说明。
+
+## archive/ 历史存档
+
+早期选型与逆向阶段的记录。结论仍有参考价值，但文中路径（`.analysis/`、`.proton-probe/` 等）
+是当时的工作区，不在本仓库内；早期"无头 + 补丁"路线已被网页登录版取代。
+
+| 文档 | 内容 |
+|---|---|
+| archive/tech-selection-20261210.md | 技术选型报告：去壳验证、组件栈、Wine 冒烟结论 |
+| archive/launcher-lifecycle-analysis.md | 旧版启动器生命周期：组件职责、状态机、持久化行为 |
+| archive/deck-integration-20261211.md | 无头路线的 Deck 集成细节（游戏模式接法思路仍适用） |
+| archive/evidence/ | 当时的运行记录：Wine 冒烟、逆向现状、无头链路日志 |
+| archive/tasks/ | 当时的任务书两份 |
+| ../evidence/shots/ | 各阶段验证截图 |
