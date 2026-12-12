@@ -1,5 +1,9 @@
 # 90JP（1.7.6 去壳版）Linux / Steam Deck 技术选型报告
 
+> **历史记录（2026-12-10）**：本文是无头路线时期的选型报告，其中"服务端栈不依赖 WinUI/.NET、
+> 纯 Wine 可跑"等基础结论至今仍有效；当前方案已切换为官方网页登录版，见 [web-launcher-20261212.md](web-launcher-20261212.md)。
+> 文中引用的 `.analysis/` 工作区已清理，不在本仓库内。
+
 日期：2026-12-10 · 分析对象：`1.7.6-服务端.zip`（2026-12-10 构建）+ `DNF_JP_90_Full-2026-12-3完整客户端.zip`
 证据工作区：`.analysis/176/`（解包）、`.analysis/smoke-176/`（Wine 冒烟，全部为副本，原始文件未动）
 配套：`.analysis/176/REVERSE-176-STATE.md`（静态逆向）、`.analysis/smoke-176/SMOKE-REPORT.md`（运行验证）、`tools/wine_dpapi_decrypt.py`

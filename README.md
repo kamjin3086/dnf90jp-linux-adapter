@@ -69,14 +69,13 @@ ARAD_PREFIX=~/.wine-90jp bash tools/web/arad-web.sh down
 ## 仓库内容
 
 ```
-tools/web/arad-web.sh      # Wine 包装脚本（up / down / status）
-tools/patch_identity_check.py  # 旧版无头方案的二进制补丁（仅历史回滚用）
-tools/                     # 早期逆向分析与验证工具
-docs/                      # 技术报告：架构、验证记录、Deck 集成
-docs/experiments/          # 早期无头方案（已退役）的实验记录
-evidence/                  # 各阶段验证截图
-experiments/               # 早期选型实验
-backups/ 说明见 WORKSPACE.md（不在本仓库）
+tools/web/arad-web.sh          # 当前方案唯一脚本（up / down / status）
+tools/legacy/                   # 已退役的无头编排脚本（回滚用，tag pre-webver）
+tools/patch_identity_check.py  # 旧版方案的二进制补丁（仅回滚用）
+tools/probes/                   # 早期逆向探针脚本
+docs/                           # 文档，索引见 docs/README.md
+experiments/                     # WinUI/VM 时代实验记录（仅存档）
+evidence/shots/                  # 各阶段验证截图
 ```
 
 ## 技术背景（可选阅读）
@@ -84,6 +83,7 @@ backups/ 说明见 WORKSPACE.md（不在本仓库）
 - [网页登录版启动器：架构与验证记录](docs/web-launcher-20261212.md) ← 当前方案完整说明
 - [技术选型报告](docs/tech-selection-20261210.md) · [生命周期分析](docs/launcher-lifecycle-analysis.md)
 - [Deck 游戏模式集成](docs/deck-integration-20261211.md)
+- [全部文档索引](docs/README.md)
 - 旧版（非网页登录版）的无头无 GUI 方案与 7 字节补丁原理见 `tools/legacy/` 与 `pre-webver` 标签
 
 ## Releases
