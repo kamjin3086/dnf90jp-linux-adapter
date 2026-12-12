@@ -1,0 +1,21 @@
+/home/kamjin/Downloads/90jp-dnf/.proton-probe/perf/pfx/drive_c/webver/AradServer/数据库/state/launcher/cache:
+总计 0
+drwxr-xr-x 1 kamjin kamjin 808 12月12日 18:57 pvf-startup
+
+/home/kamjin/Downloads/90jp-dnf/.proton-probe/perf/pfx/drive_c/webver/AradServer/数据库/state/launcher/cache/pvf-startup:
+总计 20
+drwxr-xr-x 1 kamjin kamjin 960 12月12日 18:58 game
+-rw-r--r-- 1 kamjin kamjin 322 12月12日 18:57 pvf-startup-34869880a609abf39f56db369b50c6c12e205038c5562ab4dfa6a6ae7def3e06.bin
+-rw-r--r-- 1 kamjin kamjin 402 12月12日 18:57 pvf-startup-5b3df47f298c46f16ed24d9c8cc3da665ee6525b6eae4b38e80b4313dc38fb01.bin
+-rw-r--r-- 1 kamjin kamjin 354 12月12日 18:29 pvf-startup-69d357224b5c197b0f3e10d443558debf96f89521cc1fdbb372787c4a42b1d90.bin
+-rw-r--r-- 1 kamjin kamjin 402 12月12日 18:57 pvf-startup-6aba86bb8ee95acc7eef9e85c33e9379fb0ad7fdcf7101228c7767990fe1b516.bin
+-rw-r--r-- 1 kamjin kamjin 402 12月12日 18:29 pvf-startup-e9c1cda81c4e6e0e20665c7481771977b593d395d135825f0c40daff80234b83.bin
+
+/home/kamjin/Downloads/90jp-dnf/.proton-probe/perf/pfx/drive_c/webver/AradServer/数据库/state/launcher/cache/pvf-startup/game:
+总计 63908
+-rw-r--r-- 1 kamjin kamjin 24891954 12月12日 18:58 pvf-startup-0ecf01f807055fb5d6ca868ea733f23d8ce50105ff6d4b298d731c3eefec0bdd.bin
+-rw-r--r-- 1 kamjin kamjin  1316986 12月12日 18:58 pvf-startup-36b3e6ff3640ec9994e2e29c937cf48592fb1cc58ef42d71375e61229473257a.bin
+-rw-r--r-- 1 kamjin kamjin 22681850 12月12日 18:58 pvf-startup-4a17d68d04ad4b9adf8b0f44adfa543d3bd025b50ec96b1caeb84a679bef6ad8.bin
+-rw-r--r-- 1 kamjin kamjin  2040370 12月12日 18:57 pvf-startup-7b67779ba2831f8e5cf9ba6f4efad10d7a1d9da162f0a484a3390e23777093c0.bin
+-rw-r--r-- 1 kamjin kamjin 12325490 12月12日 18:58 pvf-startup-ccfdea3821f16563761edde6ca482d40c5dfb4853d7e3e3f6cce97d045ba01da.bin
+-rw-r--r-- 1 kamjin kamjin  2167178 12月12日 18:58 pvf-startup-cec20d0096b62938fb2698b126ebaa1883d01de2132a4f7232b22c0f7cf5fbed.bin

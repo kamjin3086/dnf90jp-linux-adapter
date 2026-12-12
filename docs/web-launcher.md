@@ -1,11 +1,10 @@
 # 网页登录版：方案说明
 
 > 状态：**当前唯一方案**（2026-12-12 起）。部署步骤见根目录 README；Deck 专项见 [deck-deployment.md](deck-deployment.md)。
-> 原仓库：<https://github.com/kamjin3086/dnf90jp-linux-adapter>
 
 ## 这是什么
 
-服务端作者 mem 于 2026-12-12 发布的 `1.7.6-服务端-网页登录版.zip`：官方退役了桌面 GUI
+作者于 2026-12-12 发布的 `1.7.6-服务端-网页登录版.zip`：官方退役了桌面 GUI
 （新 `arad-control.exe --help` 明示 "browser UI has been retired"），启动器改为
 **Go 服务 + 内嵌 Web UI + 系统浏览器**。
 
@@ -51,8 +50,8 @@ web/ARADServer.exe（Go 1.26.11，内嵌 Vite SPA）
 | 授权确认 | 首次须逐字输入页面提示语，一次性持久化 |
 | 换客户端目录 | 必须先停服务，否则 409；弹窗里点"退出"=关停整套后台 |
 | 客户端闲置 | 选区页 5 分钟无操作干净自退（exit 0），随时从页面再启动 |
-| 32 位运行库 | 早期实测普通 `wineboot` 的 syswow64 不完整（0xc0000135）；后经复测，完整走完的 `wineboot -w`（wine ≥ 10 Staging）生成的 syswow64 已完整（860 文件，关键 DLL 全在位）。若仍遇 0xc0000135，重跑 `wineboot -w` 或检查 Wine 安装完整性 |
-| 客户端路径 | 首次使用时在页面里选客户端目录（make-starter.sh 的标准路径：`C:\Users\<用户名>\Desktop\Games\dnf-90jp\DNF_JP_90_Full`）；服务运行中不可改（409） |
-| 端口/token | 每次启动随机。本地 Wine：自动 `xdg-open`；容器模式：包装脚本从启动日志捕获 URL 后在宿主打开并打印（细节见 `container/README.md`）；失败时手动从日志找 `http://127.0.0.1:<port>/#<token>` |
+| 32 位运行库 | 普通 `wineboot` 的 syswow64 不完整（0xc0000135）；starter 包已含完整 `windows/syswow64` |
+| 客户端路径 | starter 数据库固化 `C:\Users\alt\Desktop\Games\dnf-90jp\DNF_JP_90_Full`；页面上可改但须与解压路径一致 |
+| 端口/token | 每次启动随机。自动开浏览器失败时，从 ARADServer 日志或 `ss -ltnp` 找端口，手动 `xdg-open http://127.0.0.1:<port>/#<token>` |
 | 建角色输入 | 创建面板对合成点击不响应（DirectInput 需 scancode 级注入）；建议桌面模式建一次角色，此后日常不再需要 |
 | MOD 构建时机 | 只能在服务未启动时进行（页面有提示）；改 mod 组合要先"停止全部" |

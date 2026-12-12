@@ -1,0 +1,2 @@
+$paths=@("C:\Users\alt\EXP\AradServer\数据库\desktop","C:\Users\alt\AppData\Local\ARAD","C:\Users\alt\AppData\Local\arad","C:\Users\alt\AppData\Local\Packages","C:\Users\alt\AppData\Local\Temp")
+foreach($p in $paths){ if(Test-Path $p){ Get-ChildItem $p -Recurse -Depth 2 -File -EA SilentlyContinue | Where {$_.Extension -in '.log','.json' -and $_.Length -lt 2MB} | Select-Object -First 10 | ForEach-Object { $_.FullName + " (" + $_.Length + ")" } } }

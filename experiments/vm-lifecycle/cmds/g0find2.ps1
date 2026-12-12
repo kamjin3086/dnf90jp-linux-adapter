@@ -1,0 +1,3 @@
+Get-ChildItem "C:\Users\alt\EXP\AradServer\启动器\desktop" -Recurse -File -EA SilentlyContinue | Where-Object {$_.Extension -eq ".log"} | Sort LastWriteTime -Desc | Select -First 8 | ForEach-Object { "$($_.LastWriteTime.ToString('MM-dd HH:mm'))|$($_.Length)|$($_.FullName)" }
+"--- search http2 marker in all recent logs:"
+Get-ChildItem "C:\Users\alt\EXP\AradServer","C:\sslkey.log" -Recurse -File -EA SilentlyContinue | Where-Object {$_.Length -gt 100 -and $_.LastWriteTime -gt (Get-Date).AddMinutes(-25)} | ForEach-Object { $m=Select-String -Path $_.FullName -Pattern "Framer RECV|Framer SENT" -EA SilentlyContinue | Select -First 1; if($m){ "HIT: " + $_.FullName } }
