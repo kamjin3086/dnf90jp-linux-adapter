@@ -16,11 +16,18 @@ DBDIR="$ARAD_PREFIX/drive_c/webver/AradServer/数据库"
 LOG=${ARAD_WEB_LOG:-/tmp/arad-web.log}
 
 if [ -n "$CONTAINER" ]; then
+  # 音频：容器默认没有任何音频设备，wine 在容器里拿不到声卡（游戏无声）。
+  # 把宿主 PipeWire/Pulse 的 socket 和 /dev/snd 透进去，wine 走 winepulse / winealsa。
+  AUDIO_RUNTIME="/run/user/$(id -u)"
   WRAP=(podman run --rm -i --name arad-web-srv --network=host
         -e DISPLAY -e WINEPREFIX -e WINEDLLOVERRIDES -e WINEDEBUG=+exec
         -e USER="${USER:-arad}" -e HOME="/home/${USER:-arad}"
+        -e XDG_RUNTIME_DIR="$AUDIO_RUNTIME"
+        -e PULSE_SERVER="unix:${AUDIO_RUNTIME}/pulse/native"
         -w "$WDIR" -v "$HOME:$HOME" -v "$SHARED:/arad-shared"
         -v /tmp/.X11-unix:/tmp/.X11-unix)
+  [ -d "$AUDIO_RUNTIME/pulse" ] && WRAP+=(-v "${AUDIO_RUNTIME}/pulse:${AUDIO_RUNTIME}/pulse")
+  [ -d /dev/snd ] && WRAP+=(--device /dev/snd)
   [ -d /dev/dri ] && WRAP+=(--device /dev/dri)
   [ -e /dev/ntsync ] && WRAP+=(--device /dev/ntsync)
 else

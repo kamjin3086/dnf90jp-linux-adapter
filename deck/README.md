@@ -90,6 +90,7 @@ MOD **只能在服务没启动时**构建，所以顺序是：
 | 现象 | 看哪里 / 怎么办 |
 |---|---|
 | 一直转圈不出游戏 | `/tmp/dnf-start.log` 里每 15~30 秒有状态行（容器/端口/窗口/客户端 pid），看它卡在哪一步 |
+| 游戏没声音 | 容器需要把宿主 PipeWire/Pulse 的 socket 与 `/dev/snd` 透进去（`tools/web/arad-web.sh` 已处理）。自查：`podman exec arad-web-srv sh -c 'echo $PULSE_SERVER; ls /dev/snd | wc -l'`，以及宿主 `pactl list sink-inputs` 里应能看到 `application.name = "ARAD"` |
 | 管理页打不开 | `~/DNF90JP-管理页.txt` 里是当前这次运行的完整 URL（每次启动端口和 token 都会变） |
 | 客户端启动即崩（0xC0000005） | 就是 wine 的 SNMP 取 MAC 问题，脚本已强制 `inetmib1=d;snmpapi=d`；如果日志里 `容器内 WINEDLLOVERRIDES=` 没这两项，说明被外部环境覆盖了 |
 | 页面/接口报等待类提示，但服务端仍在加载 | 就绪以 `ss` 看到 `7001+10010` 或 `launch-progress done=true` 为准；脚本按此判据等待，期间不重启服务端 |
