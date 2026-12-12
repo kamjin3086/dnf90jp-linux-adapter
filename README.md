@@ -93,6 +93,7 @@ evidence/shots/            # 各阶段验证截图
 - [方案说明：架构与验证记录](docs/web-launcher.md)
 - [Steam Deck 部署与游戏模式](docs/deck-deployment.md)
 - [全部文档索引](docs/README.md)
+- [版本升级备注](docs/version-upgrades.md)：各版本实测变更、升级步骤与坑（只收录验证过的）
 
 ## 致谢
 
