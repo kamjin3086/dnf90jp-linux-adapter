@@ -27,7 +27,10 @@ else
   DISPLAY=${ARAD_DISPLAY:-$DISPLAY}
 fi
 export WINEPREFIX=$ARAD_PREFIX WINEDEBUG=-all ${DISPLAY:+DISPLAY}
-export WINEDLLOVERRIDES=${WINEDLLOVERRIDES:-mscoree,mshtml=}
+# 默认禁用 wine 的 inetmib1/snmpapi：客户端用 SNMP 枚举网卡取 MAC，wine 自实现的 inetmib1
+# 会把“第 0 行无 MAC”当字符串指针交给客户端 → 0xC0000005（客户端启动后 4~6 秒必崩）。
+# 禁用后客户端走 GUID 兜底取 MAC。详见 docs/deck-validation.md 与 docs/web-launcher.md。
+export WINEDLLOVERRIDES=${WINEDLLOVERRIDES:-mscoree,mshtml=;inetmib1=d;snmpapi=d}
 
 pids(){ for n in "ARADServer.exe" "arad-control.ex" "arad-login.exe" "arad-game.exe" "arad_client_starter" "ARAD.exe"; do pgrep -x "$n" 2>/dev/null || pgrep -f "$n" 2>/dev/null; done | sort -u; }
 

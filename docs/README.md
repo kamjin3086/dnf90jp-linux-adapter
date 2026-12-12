@@ -8,6 +8,7 @@
 |---|---|
 | [web-launcher.md](web-launcher.md) | 网页登录版方案说明：架构、双端验证记录、已知坑 |
 | [deck-deployment.md](deck-deployment.md) | Steam Deck 部署、游戏模式一键启动、存档备份、崩溃恢复 |
+| [deck-validation.md](deck-validation.md) | Steam Deck 实机验证记录（wine-env 11.23 容器）：全链路结果、截图、SNMP 取 MAC 崩溃的根因与修复 |
 
 根目录 [README.md](../README.md) 是部署快速上手；以上两篇是深入说明。
 
