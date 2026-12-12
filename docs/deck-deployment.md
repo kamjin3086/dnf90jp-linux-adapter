@@ -5,7 +5,7 @@
 ## 1. 一次性部署（桌面模式）
 
 1. **Wine**：Discover 安装 **Wine (Staging)**（Flatpak）。
-2. **服务端**：解压 Release `v1.7.6-web-starter` 到如 `~/arad/`。
+2. **服务端**：解压 Release `v1.7.8-web-starter` 到如 `~/arad/`。
 3. **客户端**：完整客户端 zip 解压到
    `~/.wine-90jp/drive_c/users/user/Desktop/Games/dnf-90jp/DNF_JP_90_Full`（平铺，内有 `ARAD.exe`）。
 4. **首次启动**（桌面模式，建角色留到这里做一次）：
