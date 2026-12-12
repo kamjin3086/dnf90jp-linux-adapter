@@ -5,7 +5,7 @@
 
 ## 这是什么
 
-作者于 2026-12-12 发布的 `1.7.6-服务端-网页登录版.zip`：官方退役了桌面 GUI
+服务端作者 mem 于 2026-12-12 发布的 `1.7.6-服务端-网页登录版.zip`：官方退役了桌面 GUI
 （新 `arad-control.exe --help` 明示 "browser UI has been retired"），启动器改为
 **Go 服务 + 内嵌 Web UI + 系统浏览器**。
 
