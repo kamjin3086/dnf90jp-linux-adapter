@@ -80,10 +80,9 @@ evidence/shots/                  # 各阶段验证截图
 
 ## 技术背景（可选阅读）
 
-- [网页登录版启动器：架构与验证记录](docs/web-launcher-20261212.md) ← 当前方案完整说明
-- [技术选型报告](docs/tech-selection-20261210.md) · [生命周期分析](docs/launcher-lifecycle-analysis.md)
-- [Deck 游戏模式集成](docs/deck-integration-20261211.md)
-- [全部文档索引](docs/README.md)
+- [网页登录版方案说明](docs/web-launcher.md) ← 当前方案架构与验证记录
+- [Steam Deck 部署与游戏模式](docs/deck-deployment.md)
+- [全部文档索引](docs/README.md)（含历史存档）
 - 旧版（非网页登录版）的无头无 GUI 方案与 7 字节补丁原理见 `tools/legacy/` 与 `pre-webver` 标签
 
 ## Releases
