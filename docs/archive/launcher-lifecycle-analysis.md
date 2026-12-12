@@ -1,7 +1,7 @@
 # 90JP 1.7.6 启动器生命周期分析
 
 > **历史记录（2026-12-11）**：针对旧版 WinUI 启动器的行为分析。组件职责边界、SQLite 持久化、
-> 状态目录校验等结论对理解服务端仍有参考价值；当前方案为网页登录版，见 [../web-launcher.md](web-launcher-20261212.md)。
+> 状态目录校验等结论对理解服务端仍有参考价值；当前方案为网页登录版，见 [../web-launcher.md](../web-launcher.md)。
 
 任务书：`docs/analyze-task-20261210.md` 后续 · 分析日期 2026-12-11
 环境：rt3-native VM（Win10 22H2 19045，alt 用户）；被试 = `C:\Users\alt\EXP\AradServer`
