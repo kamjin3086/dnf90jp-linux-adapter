@@ -14,7 +14,7 @@
 
 | 资源 | 用途 |
 |---|---|
-| `1.7.6-服务端-网页登录版.zip`（约 213MB） | 服务端 + 启动器（含全部 MOD） |
+| `1.7.8-服务端.zip`（约 248MB） | 服务端 + 启动器（含全部 MOD；覆盖旧版 启动器/ 即可升级，保留 数据库/） |
 | 完整客户端 zip（约 20GB，内含 `DNF_JP_90_Full/`） | 游戏客户端 |
 
 ## 部署
@@ -40,7 +40,7 @@ zstd -d dnf90jp-wine-env-11.23.tar.zst -c | podman load
 ### 2. 组装环境
 
 ```bash
-./make-starter.sh "1.7.6-服务端-网页登录版.zip" "完整客户端.zip"
+./make-starter.sh "1.7.8-服务端.zip" "完整客户端.zip"
 ```
 
 容器方式在前面加 `ARAD_CONTAINER=podman`。脚本做三件事：初始化 Wine prefix

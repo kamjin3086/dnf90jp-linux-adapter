@@ -11,6 +11,7 @@
 | [startup-perf-deck.md](startup-perf-deck.md) | Steam Deck 启动耗时实测与 x86 主机基准对照（checkpoint 差值、缓存核对、假超时处理） |
 | [../deck/README.md](../deck/README.md) | **启动器用法（推荐先看）**：桌面模式=管理页构建 MOD，游戏模式=一键进游戏 |
 | [deck-validation.md](deck-validation.md) | Steam Deck 实机验证记录（wine-env 11.23 容器）：全链路结果、截图、SNMP 取 MAC 崩溃的根因与修复 |
+| [upgrade-1.7.8-20261212.md](upgrade-1.7.8-20261212.md) | 1.7.8 升级实测：三道交互门、DISPLAY 硬性要求、自动客户端运行时 |
 
 根目录 [README.md](../README.md) 是部署快速上手；以上两篇是深入说明。
 
