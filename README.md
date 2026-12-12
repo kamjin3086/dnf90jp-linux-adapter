@@ -19,10 +19,23 @@
 
 ## 部署
 
-### 1. 装 Wine
+### 1. 准备 Wine 运行环境（三选一）
 
-Steam Deck 桌面模式 → Discover → 安装 **Wine (Staging)**（Flatpak）。
-其他 Linux 发行版装系统 Wine（≥ 10，Staging 更佳），保证有 `wine64` 命令。
+**A. 容器镜像（推荐，Deck 免安装）**——Steam Deck 自带 podman：
+
+```bash
+# 下载 Release wine-env-11.23 的 tar.zst（约 1.1GB）后：
+zstd -d dnf90jp-wine-env-11.23.tar.zst -c | podman load
+```
+
+镜像内是 Fedora 官方 wine 11.23 Staging——即本项目全链路验证所用的环境。
+后续命令统一加 `ARAD_CONTAINER=podman` 前缀。
+
+**B. Flatpak Wine**：Discover 安装 **Wine**（`org.winehq.Wine`，11.0 stable），命令用
+`WINE_CMD="flatpak run --command=wine org.winehq.Wine"`。注意：11.0 stable 有 bridge
+注入后 0xC0000005 崩溃的报告，首选容器方案。
+
+**C. 系统 Wine ≥10（Staging 更佳）**：保证 `wine64` 在 PATH 即可。
 
 ### 2. 组装环境
 
@@ -30,26 +43,21 @@ Steam Deck 桌面模式 → Discover → 安装 **Wine (Staging)**（Flatpak）�
 ./make-starter.sh "1.7.6-服务端-网页登录版.zip" "完整客户端.zip"
 ```
 
-脚本做三件事：初始化 Wine prefix（`~/.wine-90jp`）→ 服务端解到 prefix 内 →
-客户端解到固定路径。全程只解压，不改任何文件内容。
+容器方式在前面加 `ARAD_CONTAINER=podman`。脚本做三件事：初始化 Wine prefix
+（`~/.wine-90jp`）→ 服务端解到 prefix 内 → 客户端解到固定路径。全程只解压，不改任何文件内容。
 
 ### 3. 启动
 
 ```bash
-bash tools/web/arad-web.sh up
+ARAD_CONTAINER=podman bash tools/web/arad-web.sh up   # 容器方式
+bash tools/web/arad-web.sh up                          # 本地 Wine 方式
 ```
 
-首次约 3 分钟（含 MOD 构建），之后约 1 分钟。浏览器自动弹出管理页，
+首次约 3 分钟（含 MOD 构建），之后约 1 分钟。浏览器自动弹出管理页
+（容器方式下管理页 URL 由脚本从启动日志捕获后打开，也会打印在终端供手动打开），
 按页面指引：确认授权文字 → 选客户端目录 → 初始化 MOD → 启动服务 → 游戏窗口自动弹出。
 
-Deck 上 Wine 是 Flatpak 时：
-
-```bash
-WINE_CMD="flatpak run --command=wine net.zerody.WineStaging" \
-  bash tools/web/arad-web.sh up
-```
-
-停止一切：`bash tools/web/arad-web.sh down`
+停止一切：`bash tools/web/arad-web.sh down`（容器方式同样带 `ARAD_CONTAINER=podman`）
 
 ## 日常游玩
 
@@ -74,7 +82,8 @@ WINE_CMD="flatpak run --command=wine net.zerody.WineStaging" \
 
 ```
 make-starter.sh            # 从上游两个 zip 组装可运行环境
-tools/web/arad-web.sh      # Wine 包装脚本（up / down / status / restart）
+tools/web/arad-web.sh      # Wine 包装脚本（up / down / status / restart；支持容器模式）
+container/                 # wine-env 容器镜像的 Containerfile 与构建说明
 docs/                      # 方案说明、Deck 部署、历史存档（索引见 docs/README.md）
 evidence/shots/            # 各阶段验证截图
 ```

@@ -1,0 +1,4 @@
+#!/bin/sh
+# 把 wine 想让浏览器打开的 URL 记到共享文件；容器外的包装脚本负责在宿主打开浏览器。
+printf '%s\n' "$1" >> "${ARAD_BROWSER_FILE:-/arad-shared/browser-url}"
+exit 0

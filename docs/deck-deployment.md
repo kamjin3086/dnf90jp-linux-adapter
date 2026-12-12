@@ -5,12 +5,12 @@
 
 ## 1. 一次性部署（桌面模式）
 
-1. **Wine**：Discover 安装 **Wine (Staging)**（Flatpak）。
+1. **Wine 环境**：推荐容器镜像（Deck 自带 podman，步骤见 README 部署 1-A：下载 Release `wine-env-11.23` 的 tar.zst 后 `zstd -d … -c | podman load`）；Flatpak `org.winehq.Wine` 可用但有 bridge 注入 0xC0000005 崩溃报告，不首选。
 2. **上游资源**：取得服务端网页登录版 zip 与完整客户端 zip（向服务端作者 mem 或发行渠道）。
 3. **组装**：
 
    ```sh
-   ./make-starter.sh "1.7.6-服务端-网页登录版.zip" "完整客户端.zip"
+   ARAD_CONTAINER=podman ./make-starter.sh "1.7.6-服务端-网页登录版.zip" "完整客户端.zip"
    ```
 
    环境落在 `~/.wine-90jp`：服务端在 `drive_c/webver/AradServer/`，
@@ -19,8 +19,7 @@
 4. **首次启动**（建角色留到这里做一次）：
 
    ```sh
-   WINE_CMD="flatpak run --command=wine net.zerody.WineStaging" \
-     bash tools/web/arad-web.sh up
+   ARAD_CONTAINER=podman bash tools/web/arad-web.sh up
    ```
 
    首次约 3 分钟（含 MOD 构建）。浏览器弹出后按页面指引走：
@@ -38,7 +37,7 @@
 ```sh
 #!/bin/sh
 export ARAD_PREFIX="$HOME/.wine-90jp"
-export WINE_CMD="flatpak run --command=wine net.zerody.WineStaging"
+export ARAD_CONTAINER=podman
 REPO="$HOME/dnf90jp-linux-adapter"     # 本仓库位置
 
 bash "$REPO/tools/web/arad-web.sh" up &

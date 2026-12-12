@@ -53,6 +53,6 @@ web/ARADServer.exe（Go 1.26.11，内嵌 Vite SPA）
 | 客户端闲置 | 选区页 5 分钟无操作干净自退（exit 0），随时从页面再启动 |
 | 32 位运行库 | 早期实测普通 `wineboot` 的 syswow64 不完整（0xc0000135）；后经复测，完整走完的 `wineboot -w`（wine ≥ 10 Staging）生成的 syswow64 已完整（860 文件，关键 DLL 全在位）。若仍遇 0xc0000135，重跑 `wineboot -w` 或检查 Wine 安装完整性 |
 | 客户端路径 | 首次使用时在页面里选客户端目录（make-starter.sh 的标准路径：`C:\Users\<用户名>\Desktop\Games\dnf-90jp\DNF_JP_90_Full`）；服务运行中不可改（409） |
-| 端口/token | 每次启动随机。自动开浏览器失败时，从 ARADServer 日志或 `ss -ltnp` 找端口，手动 `xdg-open http://127.0.0.1:<port>/#<token>` |
+| 端口/token | 每次启动随机。本地 Wine：自动 `xdg-open`；容器模式：包装脚本从启动日志捕获 URL 后在宿主打开并打印（细节见 `container/README.md`）；失败时手动从日志找 `http://127.0.0.1:<port>/#<token>` |
 | 建角色输入 | 创建面板对合成点击不响应（DirectInput 需 scancode 级注入）；建议桌面模式建一次角色，此后日常不再需要 |
 | MOD 构建时机 | 只能在服务未启动时进行（页面有提示）；改 mod 组合要先"停止全部" |
