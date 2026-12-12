@@ -44,6 +44,10 @@ web/ARADServer.exe（Go 1.26.11，内嵌 Vite SPA）
   启动服务（热缓存 45s）→ 客户端自动启动 → 推进到角色选择页
   （截图 `evidence/shots/webver-wine-charselect.jpg`）。全程无补丁、无 409。
 
+- **Steam Deck 实机（SteamOS 3.9.5 + wine-env 11.23 容器，全新 prefix/全新客户端）**：
+  容器起服务 → 管理页授权/选目录/69 MOD 构建 → 启动服务 → 客户端区服/频道/角色选择 → 建角色进大厅。
+  记录与截图：[deck-validation.md](deck-validation.md)，截图 `evidence/shots/deck-20261212-launch.jpg`、`deck-20261212-lobby.jpg`。
+
 ## 已知行为与坑（两平台一致）
 
 | 行为 | 说明 |
@@ -51,6 +55,7 @@ web/ARADServer.exe（Go 1.26.11，内嵌 Vite SPA）
 | 授权确认 | 首次须逐字输入页面提示语，一次性持久化 |
 | 换客户端目录 | 必须先停服务，否则 409；弹窗里点"退出"=关停整套后台 |
 | 客户端闲置 | 选区页 5 分钟无操作干净自退（exit 0），随时从页面再启动 |
+| 取 MAC（SNMP） | 客户端启动时用 SNMP 枚举网卡取 MAC，wine 的 `inetmib1` 会把无效值当指针给客户端，启动后 4~6 s 必崩 `0xC0000005`（与 wine 版本无关，11.0 / 11.23 Staging 均复现）。包装脚本已默认禁用：`WINEDLLOVERRIDES=…;inetmib1=d;snmpapi=d`，客户端改走 GUID 兜底。复现与证据见 [deck-validation.md](deck-validation.md) |
 | 32 位运行库 | 早期实测普通 `wineboot` 的 syswow64 不完整（0xc0000135）；后经复测，完整走完的 `wineboot -w`（wine ≥ 10 Staging）生成的 syswow64 已完整（860 文件，关键 DLL 全在位）。若仍遇 0xc0000135，重跑 `wineboot -w` 或检查 Wine 安装完整性 |
 | 客户端路径 | 首次使用时在页面里选客户端目录（make-starter.sh 的标准路径：`C:\Users\<用户名>\Desktop\Games\dnf-90jp\DNF_JP_90_Full`）；服务运行中不可改（409） |
 | 端口/token | 每次启动随机。本地 Wine：自动 `xdg-open`；容器模式：包装脚本从启动日志捕获 URL 后在宿主打开并打印（细节见 `container/README.md`）；失败时手动从日志找 `http://127.0.0.1:<port>/#<token>` |
