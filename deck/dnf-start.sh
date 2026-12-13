@@ -50,6 +50,8 @@ KEEP=${DNF_KEEP_SERVER:-0}          # 1=游戏退出后保留服务端（下次�
 ACTIVEFILE=/tmp/dnf-start.active    # 最近活动时间（空闲看门狗用）
 IDLE_MIN=${DNF_IDLE_MIN:-30}        # 保留模式下空闲多少分钟后自动停
 PROG_PID=""; PROG_FIFO=""
+START_TS=$(date +%s)          # 本实例启动时刻
+OUR_CID=""                    # 本实例认领的容器 ID（归属判定用）
 
 log(){ printf '[%s] %s\n' "$(date '+%H:%M:%S')" "$*" >>"$LOG"; }
 logsec(){ printf '\n[%s] ---------- %s ----------\n' "$(date '+%H:%M:%S')" "$*" >>"$LOG"; }
@@ -122,6 +124,16 @@ env_dump(){
     log "已有容器: $(podman ps -a --format '{{.Names}}({{.Status}})' 2>/dev/null | tr '\n' ' ')"
 }
 
+# 容器是不是本实例起来的？避免"旧实例收尾"把新实例刚起的服务端关掉
+container_is_ours(){
+    # 归属判定：只认"本实例启动时记录下来的那个容器 ID"。
+    # 别的实例后来重建过容器（ID 变了）→ 不是我的 → 收尾时不去停它，避免互相踩。
+    [ -n "${OUR_CID:-}" ] || return 1
+    local cur
+    cur=$(podman inspect arad-web-srv --format '{{.Id}}' 2>/dev/null)
+    [ -n "$cur" ] && [ "$cur" = "$OUR_CID" ]
+}
+
 client_window(){ xdotool search --name "$CLIENT_TITLE" 2>/dev/null | head -1; }
 client_proc(){ pgrep -f 'ARAD[.]exe' 2>/dev/null | head -1; }
 browser_alive(){ pgrep -f 'chrome|chromium' >/dev/null 2>&1 && echo yes || echo no; }
@@ -147,6 +159,13 @@ cleanup(){
     CLEANED=1
     progress_stop
     logsec "收尾"
+    # FORCE_STOP=1（--stop / 空闲看门狗）：用户明确要停，直接停，不做归属判断
+    if [ "${FORCE_STOP:-0}" != "1" ] && ! container_is_ours; then
+        log "当前容器不是本实例启动的（或已不存在），跳过停止，避免打扰其它实例"
+        [ -f "${PIDFILE:-/tmp/dnf-start.pid}" ] && [ "$(cat "${PIDFILE:-/tmp/dnf-start.pid}" 2>/dev/null)" = "$$" ] && rm -f "${PIDFILE:-/tmp/dnf-start.pid}"
+        log "已退出"
+        return 0
+    fi
     ( cd "$REPO" && bash tools/web/arad-web.sh down ) >>"$LOG" 2>&1
     podman rm -f arad-web-srv >>"$LOG" 2>&1 || true
     log "收尾后: 容器=$(podman ps -a --format '{{.Names}}' 2>/dev/null | tr '\n' ' ') 端口数=$(ss -ltn 2>/dev/null | grep -cE ':7001|:10010')"
@@ -156,7 +175,8 @@ cleanup(){
 
 start_aradserver(){
     if podman ps -q -f name=arad-web-srv 2>/dev/null | grep -q .; then
-        log "ARADServer 已在运行，复用"
+        OUR_CID=$(podman inspect arad-web-srv --format '{{.Id}}' 2>/dev/null)
+        log "ARADServer 已在运行，复用（认领 ${OUR_CID:0:12}…）"
     else
         podman rm -f arad-web-srv >>"$LOG" 2>&1 || true
         sync_xauth
@@ -170,6 +190,8 @@ start_aradserver(){
             printf '%s' "$cenv" | grep -qa '^WINEDLLOVERRIDES=' && break
             sleep 2; t=$((t+1))
         done
+        OUR_CID=$(podman inspect arad-web-srv --format '{{.Id}}' 2>/dev/null)
+        log "认领容器: ${OUR_CID:0:12}…"
         log "容器内 $(printf '%s' "$cenv" | grep -a '^WINEDLLOVERRIDES=' || echo 'WINEDLLOVERRIDES=<取不到>')"
         log "容器内 $(printf '%s' "$cenv" | grep -a '^DISPLAY=' || echo 'DISPLAY=<取不到>')"
     fi
@@ -238,6 +260,7 @@ main(){
         [ -f "$LOG.chrome" ] && mv -f "$LOG.chrome" "$LOG.chrome.prev" 2>/dev/null
     fi
     if [ "$MODE" = "stop" ]; then
+        FORCE_STOP=1
         : >"$LOG"
         logsec "手动停止（--stop）"
         rm -f "$ACTIVEFILE"
@@ -376,7 +399,7 @@ done
                 [ -e "$active" ] || exit 0
                 now=$(date +%s); last=$(date -r "$active" +%s 2>/dev/null || echo 0)
                 if [ $((now - last)) -gt $((mins * 60)) ]; then
-                    bash "$me" --stop >/dev/null 2>&1
+                    FORCE_STOP=1 bash "$me" --stop >/dev/null 2>&1
                     exit 0
                 fi
             done
