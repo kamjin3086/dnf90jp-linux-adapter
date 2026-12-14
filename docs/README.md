@@ -8,7 +8,7 @@
 |---|---|
 | [web-launcher.md](web-launcher.md) | 网页登录版方案说明：架构、双端验证记录、已知坑 |
 | [deck-deployment.md](deck-deployment.md) | Steam Deck 部署、游戏模式一键启动、存档备份、崩溃恢复 |
-| [startup-perf-deck.md](startup-perf-deck.md) | Steam Deck 启动耗时实测与 x86 主机基准对照（checkpoint 差值、缓存核对、假超时处理） |
+| [startup-perf-deck.md](startup-perf-deck.md) | Steam Deck 启动耗时实测（1.7.8 分段计时、并行加载日志、1.7.6 主机对照） |
 | [../deck/README.md](../deck/README.md) | **启动器用法（推荐先看）**：桌面模式=管理页构建 MOD，游戏模式=一键进游戏 |
 | [deck-validation.md](deck-validation.md) | Steam Deck 实机验证记录（wine-env 11.23 容器）：全链路结果、截图、SNMP 取 MAC 崩溃的根因与修复 |
 | [version-upgrades.md](version-upgrades.md) | 版本升级备注（仅收录实测过的版本迁移） |
