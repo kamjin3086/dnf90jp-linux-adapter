@@ -16,6 +16,7 @@
 #   ARAD_PREFIX     Wine prefix，默认 ~/.wine-90jp
 #   WINE_CMD        非容器模式下的 wine 命令
 #   DNF_TRACE=1     打开 shell trace
+#   DNF_FAST_START_RETRY=1  试验开关（默认关）：服务端启动等待的"快速重试"启发式，详见 wait_server_ready 注释
 #
 # 日志： /tmp/dnf-start.log（本脚本）· /tmp/arad-web.log（ARADServer）
 #        /tmp/dnf-start.log.chrome（浏览器自身输出）
@@ -242,6 +243,122 @@ wait_window(){   # wait_window <最多秒数>
     return 1
 }
 
+# ---- 快速重试（DNF_FAST_START_RETRY，试验开关）的只读判据 ----
+# 快速重试只是启发式优化，不是接受契约：判据缺失/不确定时一律放弃提前、回退常规等待；
+# 服务端是否就绪最终仍以 wait_server_ready 的常规判据（上游基准文档 §6）为准。
+
+is_service_transition_resp(){   # stdin=POST 响应体；rc0 = 完整合法 JSON 且 error.code 精确为 service_transition
+    python3 -c '
+import json,sys
+try:
+    d=json.load(sys.stdin)
+except Exception:
+    sys.exit(1)
+e=d.get("error") if isinstance(d,dict) else None
+sys.exit(0 if isinstance(e,dict) and e.get("code")=="service_transition" else 1)
+'
+}
+
+is_idle_progress_resp(){   # stdin=launch-progress 响应体；rc0 = 合法 JSON 对象且 running/done 严格都是布尔 false
+    python3 -c '
+import json,sys
+try:
+    d=json.load(sys.stdin)
+except Exception:
+    sys.exit(1)
+if not isinstance(d,dict):
+    sys.exit(1)
+sys.exit(0 if d.get("running") is False and d.get("done") is False else 1)
+'
+}
+
+wait_server_ready(){   # POST start-server 并等待服务端就绪；rc0=就绪；全局 SERVER_TRIES=外层轮数（失败日志用）
+    # 就绪判据（按上游基准文档 §6 的建议）：
+    #   ① ss 里同时看到 7001 + 10010  ② launch-progress done=true
+    # 不信 POST 的单次返回码：编排器的等待窗口可能比服务端完整加载更短，
+    # 会出现"假超时"，但服务端其实还在加载 → 这时绝不能重启服务端。
+    #
+    # DNF_FAST_START_RETRY=1（默认关）：仅当首次 POST 的 api/curl 退出码为 0、返回 503
+    # 且完整 JSON error.code 精确为 service_transition 时授予"快速资格"——在已有等待
+    # 循环的第 5、10 秒各做一次只读检查（复用当轮已查的 ss / launch-progress 结果，
+    # 不额外调用、不额外 POST），两次都确认"未转场且未起"（launch-progress 的 api/curl
+    # 退出码为 0 且 HTTP 200、running/done 严格都是布尔 false；ss 查询成功且任意本地
+    # 地址——127.0.0.1/0.0.0.0/*/[::] 等——均未监听 7001/10010 精确端口，17001 不误伤）
+    # → 提前进入外层下一轮 POST。
+    # 这是启发式优化而非接受契约：任何一次检查缺失/不确定、ss 失败、api/curl 非零退出、
+    # 任一本地地址出现 7001/10010、running=true，都取消本次快速资格，保留常规判据与
+    # 常规等待，本次启动不再提前重试；done=true（及 127.0.0.1 双端口）命中的是原就绪
+    # 判据、优先于快速重试（循环内先判就绪、后判快速）；不增加重试上限、不改变其他流程。
+    local fast_on=0 fast_eligible=0 fast_ok=0
+    [ "${DNF_FAST_START_RETRY:-0}" = "1" ] && fast_on=1
+    local code out body tries=0 ready=0
+    SERVER_TRIES=0
+    while [ "$tries" -lt 20 ]; do
+        # api() 是 curl：可能非零退出仍输出有效响应体和 HTTP 码；退出码非零一律禁止快速重试（常规路径不变）
+        local post_rc=0
+        out=$(api POST /api/v1/actions/start-server '{}' 900) || post_rc=$?
+        code=$(printf '%s' "$out" | tail -1)
+        body=$(printf '%s' "$out" | head -n -1 | head -c 200)
+        [ "$code" = "200" ] && { ready=1; break; }
+        log "服务端 POST 返回 $code：$body（继续等待，不重启）"
+        # 快速资格只由首次 POST 的 503+service_transition 授予（api/curl 须成功退出）；用掉或取消后不再授予
+        if [ "$fast_on" = "1" ] && [ "$tries" = "0" ] && [ "$post_rc" = "0" ] && [ "$code" = "503" ] && \
+           printf '%s' "$out" | head -n -1 | is_service_transition_resp; then
+            fast_eligible=1
+        fi
+        # 假超时/转场：等服务端自己把端口拉起来
+        local w=0
+        while [ "$w" -lt 60 ]; do
+            sleep 5; w=$((w+5))
+            # 每轮只查一次 ss、一次 launch-progress，结果复用（避免重复调用）；
+            # ss 的失败用 rc 显式判断，不让管道掩盖（快速检查需要知道 ss 是否查询成功）。
+            local ss_out="" ss_rc=0 p7001=0 p10010=0 port_seen=0
+            ss_out=$(ss -ltn 2>/dev/null) || ss_rc=$?
+            if [ "$ss_rc" = "0" ]; then
+                printf '%s\n' "$ss_out" | grep -qE '127\.0\.0\.1:7001 ' && p7001=1
+                printf '%s\n' "$ss_out" | grep -qE '127\.0\.0\.1:10010 ' && p10010=1
+                # 快速重试否决用：任意本地地址（127.0.0.1/0.0.0.0/*/[::] 等）绑定 7001 或
+                # 10010 都算"端口已出现"，任一次出现即取消；端口须冒号起、非数字或行尾止，
+                # 精确匹配，17001/70010 不误伤。（常规就绪判据仍只认 127.0.0.1，保持不变）
+                printf '%s\n' "$ss_out" | grep -qE ':7001([[:space:]]|$)' && port_seen=1
+                printf '%s\n' "$ss_out" | grep -qE ':10010([[:space:]]|$)' && port_seen=1
+            fi
+            if [ "$p7001" = "1" ] && [ "$p10010" = "1" ]; then
+                ready=1; log "端口 7001+10010 已就绪（POST 曾报错，但服务端起来了）"; break
+            fi
+            local prog_raw="" prog_code="" prog_body="" prog_rc=0
+            prog_raw=$(api GET /api/v1/launch-progress 2>/dev/null) || prog_rc=$?
+            prog_code=$(printf '%s' "$prog_raw" | tail -1)
+            prog_body=$(printf '%s' "$prog_raw" | head -n -1)
+            if printf '%s' "$prog_body" | grep -q '"done":true'; then
+                ready=1; log "launch-progress done=true"; break
+            fi
+            if [ "$fast_eligible" = "1" ] && [ "$w" -le 10 ]; then
+                # 否决条件：ss 查询失败、任意本地地址出现 7001/10010、progress 的 api/curl
+                # 非零退出或响应不确定，任一命中即取消（done=true/双端口就绪已在上方先判）
+                if [ "$ss_rc" = "0" ] && [ "$port_seen" = "0" ] && \
+                   [ "$prog_rc" = "0" ] && [ "$prog_code" = "200" ] && \
+                   printf '%s' "$prog_body" | is_idle_progress_resp; then
+                    fast_ok=$((fast_ok+1))
+                    if [ "$fast_ok" = "2" ]; then
+                        log "快速重试：第 5/10 秒两次只读检查均未转场且端口未起，提前进入下一轮 POST（启发式，非接受契约）"
+                        fast_eligible=0
+                        break
+                    fi
+                else
+                    fast_eligible=0
+                    log "快速重试：第 ${w} 秒只读检查不满足，取消快速资格，按常规等待（启发式，非接受契约）"
+                fi
+            fi
+        done
+        fast_eligible=0   # 资格只在首轮等待内有效：用掉或取消后，本次启动不再提前重试
+        [ "$ready" = "1" ] && break
+        tries=$((tries+1))
+    done
+    SERVER_TRIES=$tries
+    [ "$ready" = "1" ]
+}
+
 main(){
     # 单实例判定：防止旧实例把新实例刚起的服务端当成"游戏已退出"给收掉。
     # 用 pidfile 而不是 flock —— flock 的 fd 会被子进程（浏览器、xdotool 等）继承，
@@ -322,34 +439,10 @@ if d.get("running"):
 done
                   done ) &
                 rm -f /tmp/dnf-start.postdone
-                # 就绪判据（按上游基准文档 §6 的建议）：
-                #   ① ss 里同时看到 7001 + 10010  ② launch-progress done=true
-                # 不信 POST 的单次返回码：编排器的等待窗口可能比服务端完整加载更短，
-                # 会出现"假超时"，但服务端其实还在加载 → 这时绝不能重启服务端。
-                local code out body tries=0 ready=0
-                while [ "$tries" -lt 20 ]; do
-                    out=$(api POST /api/v1/actions/start-server '{}' 900)
-                    code=$(printf '%s' "$out" | tail -1)
-                    body=$(printf '%s' "$out" | head -n -1 | head -c 200)
-                    [ "$code" = "200" ] && { ready=1; break; }
-                    log "服务端 POST 返回 $code：$body（继续等待，不重启）"
-                    # 假超时/转场：等服务端自己把端口拉起来
-                    local w=0
-                    while [ "$w" -lt 60 ]; do
-                        sleep 5; w=$((w+5))
-                        if ss -ltn 2>/dev/null | grep -qE '127\.0\.0\.1:7001 ' && \
-                           ss -ltn 2>/dev/null | grep -qE '127\.0\.0\.1:10010 '; then
-                            ready=1; log "端口 7001+10010 已就绪（POST 曾报错，但服务端起来了）"; break
-                        fi
-                        if api GET /api/v1/launch-progress 2>/dev/null | head -n -1 | grep -q '"done":true'; then
-                            ready=1; log "launch-progress done=true"; break
-                        fi
-                    done
-                    [ "$ready" = "1" ] && break
-                    tries=$((tries+1))
-                done
+                local server_ready=0
+                if wait_server_ready; then server_ready=1; fi
                 touch /tmp/dnf-start.postdone
-                if [ "$ready" != "1" ]; then log "服务端启动失败（已等 $((tries*65))s），放弃"; cleanup; exit 1; fi
+                if [ "$server_ready" != "1" ]; then log "服务端启动失败（已等 $((SERVER_TRIES*65))s），放弃"; cleanup; exit 1; fi
                 log "服务端就绪"
             fi
             local acc body code2
@@ -410,5 +503,8 @@ done
     exit 0
 }
 
-trap cleanup EXIT INT TERM
-main
+# 仅在直接执行时跑主流程；被 source（如 tests/ 离线回归测试）时只加载函数与变量
+if [ "${BASH_SOURCE[0]:-}" = "$0" ]; then
+    trap cleanup EXIT INT TERM
+    main
+fi
