@@ -142,7 +142,7 @@ assert_log_absent(){ if grep -qF "$2" "$DNF_START_LOG"; then bad "$1" "日志不
 calls(){ grep -c "^$1" "$SB/stub_calls" 2>/dev/null || true; }
 log_count(){ grep -cF "$1" "$DNF_START_LOG" 2>/dev/null || true; }
 
-new_case(){ # $1=用例名 $2=DNF_FAST_START_RETRY（0/1；unset=完全不设该开关）
+new_case(){ # $1=用例名 $2=DNF_FAST_START_RETRY（0=禁用/1=开启；unset=不设该开关，默认开）
     rm -f "$SB/count_start" "$SB/count_progress" "$SB/count_other" "$SB/count_ss" \
           "$SB/resp_start_1" "$SB/resp_start_2" "$SB/resp_start_3" "$SB/resp_start_default" \
           "$SB/resp_progress_1" "$SB/resp_progress_2" "$SB/resp_progress_default" \
@@ -458,8 +458,8 @@ assert_eq "[$CUR_CASE] sleep 次数=2+19*12" 230 "$(calls 'sleep ')"
 assert_eq "[$CUR_CASE] 提前日志恰一次" 1 "$(log_count '提前进入下一轮')"
 assert_log_absent "[$CUR_CASE] 无取消日志" "取消快速资格"
 
-echo "== C21 任意本地地址绑定 7001/10010 即取消快速资格（0.0.0.0 / * / [::]；开关开/未设） =="
-for sw in 1 unset; do
+echo "== C21 任意本地地址绑定 7001/10010 即取消快速资格（0.0.0.0 / * / [::]；开关开/未设/关闭） =="
+for sw in 1 unset 0; do
     for line in 'LISTEN 0 128 0.0.0.0:7001 0.0.0.0:*' \
                 'LISTEN 0 128 *:10010 *:*' \
                 'LISTEN 0 128 [::]:7001 [::]:*'; do
@@ -471,7 +471,7 @@ for sw in 1 unset; do
         assert_eq "[$CUR_CASE] 返回值" 0 "$RC"
         assert_eq "[$CUR_CASE] POST 次数" 2 "$(calls 'curl start ')"
         assert_eq "[$CUR_CASE] 模拟时间(s)" 60 "$(cat "$SB/clock")"
-        if [ "$sw" = "1" ]; then
+        if [ "$sw" != "0" ]; then
             assert_log_has "[$CUR_CASE] 取消日志" "取消快速资格"
         else
             assert_log_absent "[$CUR_CASE] 无快速重试日志" "快速重试"
@@ -492,8 +492,8 @@ assert_eq "[$CUR_CASE] 模拟时间(s)" 60 "$(cat "$SB/clock")"
 assert_log_has "[$CUR_CASE] 取消日志" "取消快速资格"
 assert_log_absent "[$CUR_CASE] 无提前日志" "提前进入下一轮"
 
-echo "== C22 仅 17001 监听（0.0.0.0/[::]）：端口精确匹配不误伤，开关开→照常 10s 提前 =="
-for sw in 1 unset; do
+echo "== C22 仅 17001 监听（0.0.0.0/[::]）：端口精确匹配不误伤，开关开/未设→照常 10s 提前 =="
+for sw in 1 unset 0; do
     new_case "c22[开关=$sw]" "$sw"
     trans_503 1; ok_200 2; ok_200 default
     idle_progress default
@@ -501,7 +501,7 @@ for sw in 1 unset; do
     run_wait
     assert_eq "[$CUR_CASE] 返回值" 0 "$RC"
     assert_eq "[$CUR_CASE] POST 次数" 2 "$(calls 'curl start ')"
-    if [ "$sw" = "1" ]; then
+    if [ "$sw" != "0" ]; then
         assert_eq "[$CUR_CASE] 模拟时间(s)=10" 10 "$(cat "$SB/clock")"
         assert_eq "[$CUR_CASE] sleep 次数" 2 "$(calls 'sleep ')"
         assert_log_has "[$CUR_CASE] 提前进入下一轮" "提前进入下一轮"
@@ -526,7 +526,7 @@ for sw in 1 unset; do
 done
 
 echo "== C24 等待中 launch-progress 有效 idle 体但 api/curl 非零退出 → 取消快速资格 =="
-for sw in 1 unset; do
+for sw in 1 unset 0; do
     new_case "c24[开关=$sw]" "$sw"
     trans_503 1; ok_200 2; ok_200 default
     idle_progress default
@@ -535,7 +535,7 @@ for sw in 1 unset; do
     assert_eq "[$CUR_CASE] 返回值" 0 "$RC"
     assert_eq "[$CUR_CASE] POST 次数" 2 "$(calls 'curl start ')"
     assert_eq "[$CUR_CASE] 模拟时间(s)" 60 "$(cat "$SB/clock")"
-    if [ "$sw" = "1" ]; then
+    if [ "$sw" != "0" ]; then
         assert_log_has "[$CUR_CASE] 取消日志" "取消快速资格"
         assert_log_absent "[$CUR_CASE] 无提前日志" "提前进入下一轮"
     else
@@ -560,6 +560,17 @@ for sw in 1 unset; do
     assert_log_has "[$CUR_CASE] 端口就绪日志" "端口 7001+10010 已就绪"
     assert_log_absent "[$CUR_CASE] 无快速重试日志" "快速重试"
 done
+
+echo "== C26 不设开关（unset）默认开启：符合条件照常 10s 提前 =="
+new_case c26 unset
+trans_503 1; ok_200 2; ok_200 default
+idle_progress default
+run_wait
+assert_eq "[$CUR_CASE] 返回值" 0 "$RC"
+assert_eq "[$CUR_CASE] POST 次数" 2 "$(calls 'curl start ')"
+assert_eq "[$CUR_CASE] 模拟时间(s)=10" 10 "$(cat "$SB/clock")"
+assert_eq "[$CUR_CASE] sleep 次数" 2 "$(calls 'sleep ')"
+assert_log_has "[$CUR_CASE] 提前进入下一轮" "提前进入下一轮"
 
 # ---------- 汇总 ----------
 echo

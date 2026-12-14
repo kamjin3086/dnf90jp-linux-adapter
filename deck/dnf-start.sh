@@ -16,7 +16,7 @@
 #   ARAD_PREFIX     Wine prefix，默认 ~/.wine-90jp
 #   WINE_CMD        非容器模式下的 wine 命令
 #   DNF_TRACE=1     打开 shell trace
-#   DNF_FAST_START_RETRY=1  试验开关（默认关）：服务端启动等待的"快速重试"启发式，详见 wait_server_ready 注释
+#   DNF_FAST_START_RETRY=0  可选禁用开关（默认开）：服务端启动等待的"快速重试"启发式，详见 wait_server_ready 注释
 #
 # 日志： /tmp/dnf-start.log（本脚本）· /tmp/arad-web.log（ARADServer）
 #        /tmp/dnf-start.log.chrome（浏览器自身输出）
@@ -243,7 +243,7 @@ wait_window(){   # wait_window <最多秒数>
     return 1
 }
 
-# ---- 快速重试（DNF_FAST_START_RETRY，试验开关）的只读判据 ----
+# ---- 快速重试（DNF_FAST_START_RETRY，默认开，设 0 禁用）的只读判据 ----
 # 快速重试只是启发式优化，不是接受契约：判据缺失/不确定时一律放弃提前、回退常规等待；
 # 服务端是否就绪最终仍以 wait_server_ready 的常规判据（上游基准文档 §6）为准。
 
@@ -278,7 +278,7 @@ wait_server_ready(){   # POST start-server 并等待服务端就绪；rc0=就绪
     # 不信 POST 的单次返回码：编排器的等待窗口可能比服务端完整加载更短，
     # 会出现"假超时"，但服务端其实还在加载 → 这时绝不能重启服务端。
     #
-    # DNF_FAST_START_RETRY=1（默认关）：仅当首次 POST 的 api/curl 退出码为 0、返回 503
+    # DNF_FAST_START_RETRY=0 可禁用（默认开）：仅当首次 POST 的 api/curl 退出码为 0、返回 503
     # 且完整 JSON error.code 精确为 service_transition 时授予"快速资格"——在已有等待
     # 循环的第 5、10 秒各做一次只读检查（复用当轮已查的 ss / launch-progress 结果，
     # 不额外调用、不额外 POST），两次都确认"未转场且未起"（launch-progress 的 api/curl
@@ -290,7 +290,7 @@ wait_server_ready(){   # POST start-server 并等待服务端就绪；rc0=就绪
     # 常规等待，本次启动不再提前重试；done=true（及 127.0.0.1 双端口）命中的是原就绪
     # 判据、优先于快速重试（循环内先判就绪、后判快速）；不增加重试上限、不改变其他流程。
     local fast_on=0 fast_eligible=0 fast_ok=0
-    [ "${DNF_FAST_START_RETRY:-0}" = "1" ] && fast_on=1
+    [ "${DNF_FAST_START_RETRY:-1}" != "0" ] && fast_on=1
     local code out body tries=0 ready=0
     SERVER_TRIES=0
     while [ "$tries" -lt 20 ]; do
