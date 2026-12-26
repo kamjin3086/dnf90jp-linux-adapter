@@ -79,6 +79,8 @@ bash tools/web/arad-web.sh up                          # 本地 Wine 方式
 **改 MOD 组合须先"停止全部"**（构建只能在服务未启动时进行），改完重新"启动服务"。
 1.8.1 的第三方 NPK/宽屏 MOD ZIP 放客户端根目录 `MOD/`，不是服务端 `启动器/MOD/`；升级后保存的选择和参数会保留，但需要按页面完成一次重新构建。
 
+可选的 `手柄震动 (Deck)` MOD（`vibration/dist/deck-vibration-0.1.0.zip`）用于在 Steam Deck 上通过宿主机马达提供震动：需在管理页勾选并由启动脚本启用宿主机守护进程（`DNF_VIBRATION=0` 可禁用）。自动化测试与构建已通过，**Deck 实机震动验收尚待用户本人确认**；原理、安装、验收步骤与回退见 [docs/vibration.md](docs/vibration.md)。
+
 ## 已知事项
 
 - 窗口固定 802×600，缩放/全屏由 gamescope（Deck）或 WM 处理
@@ -102,6 +104,7 @@ evidence/shots/            # 各阶段验证截图
 - [Steam Deck 启动耗时实测](docs/startup-perf-deck.md)
 - [全部文档索引](docs/README.md)
 - [版本升级备注](docs/version-upgrades.md)：各版本实测变更、升级步骤与坑（只收录验证过的）
+- [Steam Deck 手柄震动](docs/vibration.md)：采集 DLL + 宿主机 evdev FF 方案、协议/映射、安装验收步骤与回退（自动化测试已过；Deck 实机验收待用户确认）
 
 ## 致谢
 

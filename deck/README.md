@@ -14,6 +14,8 @@
 ## 1. 首次使用（只在桌面模式做一次）
 
 > **从 1.7.8 升级到 1.8.1 测试版：先不要直接用游戏模式一键启动。** 新版第一次启动有新版免费分享声明确认，并按页面提示完成 MOD 配置升级和运行方案重建（保留旧选择；提示“缺少启动哈希”或“单机资源边界已更新”时先停止服务再构建）。当前游戏模式脚本未针对 1.8.1 首次迁移改写，只在桌面模式管理页完成这些一次性步骤后，才回到日常一键启动。第三方 NPK/宽屏 MOD ZIP 放客户端根目录 `MOD/`，不是服务端内置 `启动器/MOD/`。已验证范围与限制见 [版本升级备注](../docs/version-upgrades.md)。
+>
+> 若使用可选的 `手柄震动 (Deck)` MOD，1.8.1 首次仍需**用户本人**在桌面模式管理页完成声明确认、MOD 重扫并勾选 `手柄震动 (Deck)`、按提示重建运行方案；步骤与待执行的实机验收记录见 [docs/vibration.md](../docs/vibration.md)。
 
 ```sh
 # 1) 安装桌面快捷方式（生成 ~/Desktop/DNF90JP-管理页.desktop）
@@ -98,6 +100,7 @@ MOD **只能在服务没启动时**构建，所以顺序是：
 | 客户端启动即崩（0xC0000005） | 就是 wine 的 SNMP 取 MAC 问题，脚本已强制 `inetmib1=d;snmpapi=d`；如果日志里 `容器内 WINEDLLOVERRIDES=` 没这两项，说明被外部环境覆盖了 |
 | 页面/接口报等待类提示，但服务端仍在加载 | 就绪以 `ss` 看到 `7001+10010` 或 `launch-progress done=true` 为准；脚本按此判据等待，期间不重启服务端 |
 | 上次异常退出留下残留 | 脚本每次启动会先 `podman rm -f arad-web-srv`；手动兜底：`bash tools/web/arad-web.sh down` |
+| 手柄不震动 / 卡持续震动 | 先看 `/tmp/dnf-vibration.log`；卡震动立刻 `bash deck/dnf-start.sh --stop`（或 `kill "$(cat /tmp/dnf-vibration.pid)"`，勿先 `kill -9`）。无设备/无事件/配置排查与回退见 [docs/vibration.md](../docs/vibration.md) |
 | 想清空重来 | 删 `~/.wine-90jp/drive_c/webver/AradServer/数据库/` 会丢存档，**先备份** |
 
 日志文件：
@@ -105,6 +108,7 @@ MOD **只能在服务没启动时**构建，所以顺序是：
 - `/tmp/dnf-start.log` —— 启动器自己的日志（每轮自动把上一轮存成 `.prev`，方便对比桌面/游戏模式）
 - `/tmp/arad-web.log` —— ARADServer（wine）自身输出
 - `/tmp/dnf-start.log.chrome` —— 浏览器输出
+- `/tmp/dnf-vibration.log` —— 震动守护进程日志（若启用；DLL 日志在客户端 `aradLog/DfoVibrationDeck.log`）
 
 ## 7. 脚本参数与环境变量
 
@@ -122,6 +126,7 @@ deck/dnf-start.sh --web      # web 模式：只起服务端并打开管理页（
 | `DNF_IDLE_MIN` | `30` | 保留模式下空闲多少分钟自动停 |
 | `DNF_TRACE` | 空 | 设 `1` 打印 shell trace |
 | `DNF_FAST_START_RETRY` | `1` | 默认开启「快速重试」启发式；设 `0` 禁用。精确条件与 Fedora/Deck A/B 实测见 [fast-start-178.md](../docs/fast-start-178.md) |
+| `DNF_VIBRATION` | `1` | 默认随启动脚本自动启停宿主机震动守护进程（`vibration/daemon.py`）；设 `0` 禁用。日志 `/tmp/dnf-vibration.log`，构建/安装/验收/回退见 [docs/vibration.md](../docs/vibration.md) |
 
 ### 快速重试：`DNF_FAST_START_RETRY`（默认开，设 `0` 禁用）
 

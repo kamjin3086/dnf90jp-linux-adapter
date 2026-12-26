@@ -1,0 +1,54 @@
+# DNF 90JP Steam Deck 手柄震动守护进程配置示例
+#
+# 用法：
+#   cp vibration/dnf-vibration.toml.example ~/.config/dnf-vibration.toml
+#   python3 vibration/daemon.py --config ~/.config/dnf-vibration.toml --log-file /tmp/dnf-vibration.log
+#
+# 说明：
+#   - 只允许顶层 [vibration] 表；未知键、类型错误或越界值会让 daemon 记录
+#     "invalid config ..." 并以退出码 2 退出（不会阻塞游戏）。
+#   - 不传 --config，或指定的文件不存在时，使用下面列出的默认值。
+#   - 当前 deck/dnf-start.sh 以默认值启动 daemon（不传 --config）；自定义配置请手动带
+#     --config 运行 daemon。
+
+[vibration]
+# 是否启用震动守护进程（true/false；默认 true）
+enabled = true
+
+# 监听 UDP 端口（整数，1..65535；默认 47990）
+# 游戏内 DLL 固定发往 127.0.0.1:47990，通常不需要修改
+port = 47990
+
+# evdev 目标设备（非空字符串；默认 "auto"）
+#   "auto"              = 自动发现：优先名称含 "X-Box 360 pad" 且支持 FF_RUMBLE 的可写设备，
+#                         否则第一个可写的 FF_RUMBLE 设备；不写死 event 编号
+#   "/dev/input/eventN" = 手动指定设备节点（必须可写且支持 FF_RUMBLE）
+device = "auto"
+
+# 主强度缩放与上限（整数百分比，0..100；默认 100）
+# 输出 = min(max_strength, max(0, round(coef * gain * 100 * factor * max_strength / 100)))
+# 0 = 完全静音；50 = 整体减半
+max_strength = 100
+
+# 各类事件增益乘数（浮点数，0.0..2.0；默认见下，无单位倍率）
+# 每组马达的 100% 基准强度 = 事件系数 * gain * 100，再按 max_strength 缩放/限幅
+hit_gain = 0.45      # 玩家命中（VEV_FONT 0x01）
+hurt_gain = 0.70     # 玩家受击（VEV_FONT 0x02）
+death_gain = 0.65    # 怪物死亡 / BOSS 击杀（VEV_TARGET_DIE / VEV_FINAL_KILL）
+skill_gain = 0.55    # 技能/震屏（VEV_KILL / VEV_CRIT_SHAKE / VEV_SKILL_HIT）
+
+# 各类脉冲时长（整数毫秒，1..5000；默认见下）：脉冲线性衰减到 0 的总时长
+hit_duration_ms = 60
+hurt_duration_ms = 120
+death_duration_ms = 140
+skill_duration_ms = 90
+
+# 各类事件节流（整数毫秒，1..5000；默认见下）：同一类事件两次被接受的最小间隔
+hit_throttle_ms = 35
+hurt_throttle_ms = 80
+death_throttle_ms = 45
+skill_throttle_ms = 60
+
+# 输出刷新周期 / 接收超时（整数毫秒，1..5000；默认 15）
+# 越小越跟手、CPU 略高；输出未变化时不会重复写设备
+pulse_refresh_ms = 15

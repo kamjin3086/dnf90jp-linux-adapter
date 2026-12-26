@@ -50,7 +50,7 @@
 | `VEV_KILL`(21) / `VEV_CRIT_SHAKE`(25) / `VEV_SKILL_HIT`(24) | 技能/震屏 | 强 0.60 / 弱 0.90，时长 `skill_duration_ms` | `skill_throttle_ms` |
 | 其他 | 忽略 | — | — |
 
-- 多脉冲同时活跃时每个马达取**最大值**而非相加；脉冲包络线性衰减到结束；输出按 `max_strength` 限幅到 0..100。
+- 多脉冲同时活跃时每个马达取**最大值**而非相加；脉冲包络线性衰减到结束；输出先按 `max_strength` 主强度百分比缩放，再按 `max_strength` 限幅到 0..100：`min(max_strength, max(0, round(coef * gain * 100 * factor * max_strength / 100)))`。
 - 定时刷新 `pulse_refresh_ms`（默认 15ms）；输出未变化不重复写设备；归零时发送一次停止。
 - 首版不实现 `VEV_MOVE` 持续移动震动、不实现按键映射/连发。
 

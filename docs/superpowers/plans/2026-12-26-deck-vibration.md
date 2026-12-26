@@ -225,7 +225,7 @@ git commit -m "feat(vibration): add validated TOML config loader"
     - `VEV_TARGET_DIE` 或 `VEV_FINAL_KILL`：`strong=0.85*death_gain*100`, `weak=0.50*death_gain*100`，duration/death_throttle
     - `VEV_KILL`、`VEV_CRIT_SHAKE`、`VEV_SKILL_HIT`：`strong=0.60*skill_gain*100`, `weak=0.90*skill_gain*100`，duration/skill_throttle
     - 其他类型忽略；同一包 `VEV_FONT` 两位都置位时两类独立处理
-  - 脉冲包络：`factor=max(0.0, 1.0 - (now_ms-start_ms)/duration_ms)`；同一马达多脉冲取最大值（非求和）；`now_ms >= start_ms + duration_ms` 删除；最终 `min(config.max_strength, max(0, round(value)))`；节流判定 `now_ms - last_ms >= throttle_ms`（首次恒接受）；`count` 不影响强度（MVP 固定）。
+  - 脉冲包络：`factor=max(0.0, 1.0 - (now_ms-start_ms)/duration_ms)`；同一马达多脉冲取最大值（非求和）；`now_ms >= start_ms + duration_ms` 删除；`value = coef * gain * 100 * factor`，最终 `min(config.max_strength, max(0, round(value * config.max_strength / 100)))`（`max_strength` 为主强度百分比兼上限，任务 3 裁定）；节流判定 `now_ms - last_ms >= throttle_ms`（首次恒接受）；`count` 不影响强度（MVP 固定）。
 
 - [ ] **Step 1: Write the failing test**
 
@@ -305,7 +305,7 @@ Expected: FAIL with `ModuleNotFoundError: No module named 'vibration.mapping'`
 
 - [ ] **Step 3: Implement `vibration/mapping.py`**
 
-实现 `_Pulse(start_ms, duration_ms, strong, weak)` 与 `HapticEngine`；`on_packet` 先按事件生成候选 `(kind_key, gain, duration, throttle)`，检查 `now_ms - last[kind_key] >= throttle`，拒绝则 `throttled_count += 1`；接受则 `accepted_count += 1`、记录 last、append 脉冲。`render` 清理过期脉冲并对每个马达取活跃脉冲最大值，应用 `max_strength` 截断和 `round`。精确断言以 `test_throttle_and_max_not_sum` 为准。
+实现 `_Pulse(start_ms, duration_ms, strong, weak)` 与 `HapticEngine`；`on_packet` 先按事件生成候选 `(kind_key, gain, duration, throttle)`，检查 `now_ms - last[kind_key] >= throttle`，拒绝则 `throttled_count += 1`；接受则 `accepted_count += 1`、记录 last、append 脉冲。`render` 清理过期脉冲并对每个马达取活跃脉冲最大值，先按 `max_strength` 主强度百分比缩放（`value * max_strength / 100`），再截断到 `0..max_strength` 并 `round`。精确断言以 `test_throttle_and_max_not_sum` 为准。
 
 - [ ] **Step 4: Run test to verify it passes**
 
