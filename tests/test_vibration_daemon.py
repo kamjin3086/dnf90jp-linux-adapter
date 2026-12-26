@@ -1,6 +1,8 @@
 import socket, subprocess, sys, tempfile, unittest
 from pathlib import Path
+from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import vibration.daemon as daemon_mod
 from vibration.config import VibrationConfig
 from vibration.daemon import NullBackend, VibrationDaemon
 from vibration.evdev_ff import RumbleDeviceError
@@ -104,6 +106,55 @@ class DaemonTests(unittest.TestCase):
         self.assertEqual(self.daemon.step(20.0), (44, 80))
         self.assertEqual(bad.calls, [(55, 100)])
         self.assertEqual(self.daemon.backend_errors, 1)
+
+
+    def test_refresh_backend_resends_while_nonzero_at_refresh_interval(self):
+        class RefreshBackend(FakeBackend):
+            refresh_interval_ms = 40
+        backend = RefreshBackend()
+        self.daemon.backend = backend
+        with mock.patch.object(self.daemon.engine, "render", return_value=(30, 40)):
+            self.assertEqual(self.daemon.step(0.0), (30, 40))
+            self.daemon.step(15.0)
+            self.daemon.step(39.0)
+            self.daemon.step(40.0)
+        self.assertEqual(backend.calls, [(30, 40), (30, 40)])
+        with mock.patch.object(self.daemon.engine, "render", return_value=(0, 0)):
+            self.daemon.step(50.0)
+        self.assertEqual(backend.calls[-1], (0, 0))
+
+    def test_open_backend_prefers_steamdeck_hidraw(self):
+        fake = object()
+        with mock.patch.object(
+            daemon_mod, "find_steamdeck_hidraw_device", return_value="/dev/hidraw3"
+        ), mock.patch.object(
+            daemon_mod, "SteamDeckHidrawDevice", return_value=fake
+        ) as hid_cls, mock.patch.object(
+            daemon_mod, "find_rumble_device"
+        ) as ev_find:
+            self.assertIs(daemon_mod._open_backend("auto"), fake)
+        hid_cls.assert_called_once_with("/dev/hidraw3")
+        ev_find.assert_not_called()
+
+    def test_open_backend_falls_back_to_evdev_ff(self):
+        fake = object()
+        with mock.patch.object(
+            daemon_mod, "find_steamdeck_hidraw_device", return_value=None
+        ), mock.patch.object(
+            daemon_mod, "find_rumble_device", return_value="/dev/input/event10"
+        ), mock.patch.object(
+            daemon_mod, "FFDevice", return_value=fake
+        ) as ff_cls:
+            self.assertIs(daemon_mod._open_backend("auto"), fake)
+        ff_cls.assert_called_once_with("/dev/input/event10")
+
+    def test_open_backend_hidraw_explicit_path(self):
+        fake = object()
+        with mock.patch.object(
+            daemon_mod, "SteamDeckHidrawDevice", return_value=fake
+        ) as hid_cls:
+            self.assertIs(daemon_mod._open_backend("/dev/hidraw3"), fake)
+        hid_cls.assert_called_once_with("/dev/hidraw3")
 
     def test_second_daemon_cannot_bind_same_port(self):
         port = free_udp_port()

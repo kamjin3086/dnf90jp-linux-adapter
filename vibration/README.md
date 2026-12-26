@@ -1,8 +1,8 @@
 # Steam Deck 90JP 手柄震动（vibration）
 
 在 Steam Deck 上为 90JP 1.8.1 提供手柄震动：游戏内 32 位采集 DLL 把 90JP 事件通过 UDP
-发到宿主机，宿主机 Python 守护进程做节流/衰减/双马达混合，通过 evdev `FF_RUMBLE` 驱动
-Steam Input 虚拟 Xbox 手柄，最终由 Steam Deck 本体马达震动。不修改游戏/服务端/数据库，
+发到宿主机，宿主机 Python 守护进程做节流/衰减/双马达混合，优先通过 Steam Deck 内置手柄 `/dev/hidraw*`
+（interface 2，0xEB rumble feature report）直接驱动本体震动；找不到时回退 evdev `FF_RUMBLE`（外接/虚拟手柄）。不修改游戏/服务端/数据库，
 不做按键映射或连发。
 
 > 状态：自动化测试已通过；**Deck 实机端到端验收尚未执行**。1.8.1 首次声明确认必须由用户
@@ -17,8 +17,8 @@ Steam Input 虚拟 Xbox 手柄，最终由 Steam Deck 本体马达震动。不�
         └─ UDP 127.0.0.1:47990（16 字节 <4sBBHII>，magic "V1B\0"）
               └─ 宿主机 vibration/daemon.py（deck 用户运行，不需要 root）
                     ├─ 配置/节流/线性衰减/双马达取最大值混合
-                    └─ Linux evdev FF_RUMBLE（自动发现 /dev/input/eventN，不写死编号）
-                          └─ Steam Input 虚拟 Xbox 手柄 → Steam Deck 本体马达
+                    ├─ Steam Deck hidraw（优先，自动发现 /dev/hidraw* input2）
+                    └─ Linux evdev FF_RUMBLE（回退，自动发现 /dev/input/eventN）
 ```
 
 - 容器挂载里没有 `/dev/input`，而宿主机游戏模式有 Steam Input 虚拟手柄，所以 daemon 必须跑在宿主机。
@@ -36,14 +36,15 @@ Steam Input 虚拟 Xbox 手柄，最终由 Steam Deck 本体马达震动。不�
 | `vibration/protocol.py` | UDP 协议常量与编解码 |
 | `vibration/config.py` | TOML 配置加载与校验 |
 | `vibration/mapping.py` | 事件 → 脉冲 → 双马达输出 |
-| `vibration/evdev_ff.py` | 设备发现与 `FF_RUMBLE` 后端 |
+| `vibration/steamdeck_hidraw.py` | Steam Deck 内置手柄 hidraw 0xEB rumble 后端（优先） |
+| `vibration/evdev_ff.py` | evdev `FF_RUMBLE` 设备发现与回退后端 |
 | `vibration/daemon.py` | UDP 守护进程与 CLI |
 | `vibration/dnf-vibration.toml.example` | 全部配置字段与默认值示例 |
 | `docs/vibration.md` | 设计决策、协议/映射表、Deck 验收步骤与记录占位 |
 
 ## 依赖
 
-- 宿主机运行 daemon：**Python 3.11+ 标准库**（`socket`/`struct`/`ctypes`/`fcntl`/`tomllib`/`unittest`），无 pip 依赖；`deck` 用户可读写的 evdev 设备节点（或 Steam Input 虚拟手柄的 udev ACL）。
+- 宿主机运行 daemon：**Python 3.11+ 标准库**（`socket`/`struct`/`ctypes`/`fcntl`/`tomllib`/`unittest`），无 pip 依赖；`deck` 用户可读写的 `/dev/hidraw*`（Steam Deck 内置手柄）或 evdev 设备节点。
 - 仅重新打包 DLL 时需要：32 位 MinGW-w64 编译器（`i686-w64-mingw32-gcc` 或设置 `I686_GCC`；Fedora 包名 `mingw32-gcc`，Debian/Ubuntu 为 `gcc-mingw-w64-i686`）以及 `zip`/`unzip`。
 - `vibration/dist/` 被 `.gitignore` 忽略、不随仓库提交；若本地已有 `vibration/dist/deck-vibration-0.1.0.zip`（自己构建或从构建环境复制）可跳过编译直接安装。
 
@@ -86,7 +87,7 @@ bash deck/dnf-start.sh --stop   # 手动清场（停 daemon + 服务端），幂
 
 - `deck/dnf-start.sh` 默认 `DNF_VIBRATION=1`，仅字面 `0` 禁用；daemon 不存在、`python3` 缺失、配置错误或找不到设备都只写日志、不阻断游戏。
 - 手动排错运行：`python3 vibration/daemon.py --help`。
-  - `--config PATH` 指定 TOML；`--port N`、`--device PATH|auto` 覆盖配置；`--log-file PATH` 写日志；`--dry-run` 不打开设备只验证 UDP/渲染；`--idle-exit SEC` 无事件后自动退出。
+  - `--config PATH` 指定 TOML；`--port N`、`--device PATH|auto` 覆盖配置（`/dev/hidrawN` 走 Steam Deck hidraw 后端，其余走 evdev）；`--log-file PATH` 写日志；`--dry-run` 不打开设备只验证 UDP/渲染；`--idle-exit SEC` 无事件后自动退出。
 - 日志：
   - `/tmp/dnf-start.log`：启动脚本的 daemon 启动/停止行；
   - `/tmp/dnf-vibration.log`：daemon 日志（启动、使用设备、周期 `stats received=... bad=... accepted=... throttled=... output=... last_event=...`、`stopped ...`）；
@@ -100,7 +101,7 @@ bash deck/dnf-start.sh --stop   # 手动清场（停 daemon + 服务端），幂
 
 - 只允许 `[vibration]` 表；未知顶层键、未知字段、类型错误或越界（`port` 1..65535、`max_strength` 0..100、gain 0.0..2.0、各 `*_ms` 1..5000、`enabled` 必须是 bool、`device` 必须是非空字符串）都会报错；daemon 记录 `invalid config ...` 并以退出码 2 退出。
 - 不传 `--config` 或文件不存在时使用默认配置。
-- `device` 必须是非空字符串：`"auto"` 自动发现，或形如 `/dev/input/eventN` 的具体路径。
+- `device` 必须是非空字符串：`"auto"` 优先发现 Steam Deck hidraw、其次 evdev `FF_RUMBLE`；也可显式指定 `/dev/hidrawN` 或 `/dev/input/eventN`。
 - `max_strength` 是主强度百分比（0..100）兼上限：输出 = `min(max_strength, max(0, round(coef * gain * 100 * factor * max_strength / 100)))`。
 - 当前 `deck/dnf-start.sh` 固定以默认值启动 daemon（不传 `--config`）；使用自定义配置时请手动运行 `python3 vibration/daemon.py --config ...`（避免和脚本自动启动的 daemon 同时占用 47990 端口）。
 
@@ -108,7 +109,7 @@ bash deck/dnf-start.sh --stop   # 手动清场（停 daemon + 服务端），幂
 
 | 现象 | 检查 / 处理 |
 |---|---|
-| 游戏正常但完全没有震动，`/tmp/dnf-vibration.log` 里有 `no FF_RUMBLE device found` 或 `cannot open rumble device` | 确认游戏模式/Steam Input 虚拟 Xbox 手柄存在且 `deck` 可写：`cat /sys/class/input/event*/device/name`；`cat /sys/class/input/event*/device/capabilities/ff`（应含 `FF_RUMBLE`，如 `10000 0`）；`ls -l /dev/input/eventN`。可临时用 `--device /dev/input/eventN` 验证。找不到设备时 daemon 会安静退出（退出码 0），不影响游戏 |
+| 游戏正常但完全没有震动，`/tmp/dnf-vibration.log` 里有 `no Steam Deck hidraw or FF_RUMBLE device found` 或 `cannot open rumble device` | 内置手柄：确认 `/sys/class/hidraw/hidraw*/device/uevent` 中有 `HID_ID=0003:000028DE:00001205` + `HID_PHYS=.../input2` 且 `/dev/hidrawN` 对 `deck` 可写（本机为 `/dev/hidraw3`），可临时用 `--device /dev/hidrawN` 验证。外接/虚拟手柄：查 `/sys/class/input/event*/device/capabilities/ff` 是否含 `FF_RUMBLE`。找不到设备时 daemon 安静退出（退出码 0），不影响游戏 |
 | 设备正常但 `stats received=0`（无 UDP 事件） | 看客户端 `aradLog/DfoVibrationDeck.log`：应有 `========== DfoVibrationDeck v3.0.2-hook-stable UDP fork init ==========`、`udp ok (127.0.0.1:47990) ... udpReady=1`、`[HOOK] stable install result=3 active=3`。若出现 `REFUSE` 或 `patch failed`，记录日志原文并停止验收，不要修改游戏二进制强行绕过；同时确认管理页已勾选 `手柄震动 (Deck)` 且运行方案已重建、47990 未被其它进程占用（`ss -lunp \| grep 47990`） |
 | 怀疑 UDP 链路但不确定设备 | 先 `DNF_VIBRATION=0` 避免脚本自动起，再 `python3 vibration/daemon.py --dry-run --log-file /tmp/dnf-vibration-dry.log`，进游戏后看日志是否出现 `received=` 递增 |
 | 卡持续震动 | 立即 `bash deck/dnf-start.sh --stop`（脚本先发 SIGTERM，daemon 会停马达并关设备）；或 `kill "$(cat /tmp/dnf-vibration.pid)"`，不要先 `kill -9`（会跳过优雅停止）。确认 `pgrep -af 'vibration/daemon.py'` 为空；仍异常则取消勾选/移除 MOD ZIP，并设 `DNF_VIBRATION=0` |

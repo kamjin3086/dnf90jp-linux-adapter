@@ -26,6 +26,10 @@ if __package__ in (None, ""):
 from vibration.config import VibrationConfig, load_config
 from vibration.evdev_ff import FFDevice, RumbleDeviceError, find_rumble_device
 from vibration.mapping import HapticEngine
+from vibration.steamdeck_hidraw import (
+    SteamDeckHidrawDevice,
+    find_steamdeck_hidraw_device,
+)
 from vibration.protocol import decode_packet
 
 _MAX_DATAGRAMS_PER_STEP = 64
@@ -79,6 +83,7 @@ class VibrationDaemon:
         self.bad_packets = 0
         self.backend_errors = 0
         self._last_output: tuple[int, int] = (0, 0)
+        self._last_send_ms: float | None = None
         self._last_event: tuple[int, int] | None = None
         if sock is None:
             sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -123,18 +128,30 @@ class VibrationDaemon:
 
         strong, weak = self.engine.render(now_ms)
         output = (strong, weak)
-        if output != self._last_output:
-            backend = self._backend
+        backend = self._backend
+        refresh_ms = int(getattr(backend, "refresh_interval_ms", 0) or 0)
+        changed = output != self._last_output
+        refresh_due = (
+            output != (0, 0)
+            and refresh_ms > 0
+            and (
+                self._last_send_ms is None
+                or now_ms - self._last_send_ms >= refresh_ms
+            )
+        )
+        if changed or refresh_due:
             if backend is not None:
                 try:
                     backend.set_rumble(strong, weak)
+                    self._last_send_ms = now_ms
                 except (RumbleDeviceError, OSError) as exc:
                     self.backend_errors += 1
                     self._backend = None
                     logger.warning(
                         "backend error; vibration disabled: %s", exc
                     )
-            self._last_output = output
+            if changed:
+                self._last_output = output
         return output
 
     def shutdown(self) -> None:
@@ -311,25 +328,56 @@ def _restore_logging(
 def _open_backend(device: str) -> object | None:
     if device == "auto":
         try:
+            hidraw_path = find_steamdeck_hidraw_device()
+        except OSError as exc:
+            logger.warning("Steam Deck hidraw discovery failed: %s", exc)
+            hidraw_path = None
+        if hidraw_path is not None:
+            try:
+                backend = SteamDeckHidrawDevice(hidraw_path)
+            except (RumbleDeviceError, OSError) as exc:
+                logger.warning(
+                    "cannot open Steam Deck hidraw %s: %s; trying evdev FF",
+                    hidraw_path,
+                    exc,
+                )
+            else:
+                logger.info("using Steam Deck hidraw device %s", hidraw_path)
+                return backend
+        try:
             path = find_rumble_device()
         except OSError as exc:
             logger.warning("rumble device discovery failed: %s", exc)
             return None
         if path is None:
-            logger.warning("no FF_RUMBLE device found; exiting without vibration")
+            logger.warning(
+                "no Steam Deck hidraw or FF_RUMBLE device found; exiting without vibration"
+            )
             return None
-    else:
-        path = device
+        try:
+            backend = FFDevice(path)
+        except (RumbleDeviceError, OSError) as exc:
+            logger.warning(
+                "cannot open rumble device %s: %s; exiting without vibration",
+                path,
+                exc,
+            )
+            return None
+        logger.info("using rumble device %s", path)
+        return backend
     try:
-        backend = FFDevice(path)
+        if str(device).startswith("/dev/hidraw"):
+            backend = SteamDeckHidrawDevice(device)
+        else:
+            backend = FFDevice(device)
     except (RumbleDeviceError, OSError) as exc:
         logger.warning(
             "cannot open rumble device %s: %s; exiting without vibration",
-            path,
+            device,
             exc,
         )
         return None
-    logger.info("using rumble device %s", path)
+    logger.info("using rumble device %s", device)
     return backend
 
 

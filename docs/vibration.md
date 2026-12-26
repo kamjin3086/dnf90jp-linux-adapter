@@ -11,7 +11,7 @@
 在 Steam Deck（SteamOS + Steam 游戏模式 + Podman Wine 容器）上，为当前 90JP 1.8.1 客户端提供稳定、可调、低延迟的手柄震动：
 
 - 游戏内 32 位采集 DLL（复用 90JP v3.0.2-hook-stable 源码）通过 UDP `127.0.0.1:47990` 发送事件；
-- 宿主机 Python 守护进程（`deck` 用户，不需要 root）做协议校验、节流、线性衰减、双马达混合，驱动 Steam Input 虚拟 Xbox 手柄的 evdev `FF_RUMBLE`，最终由 Steam Deck 本体马达震动；
+- 宿主机 Python 守护进程（`deck` 用户，不需要 root）做协议校验、节流、线性衰减、双马达混合，优先通过 Steam Deck 内置手柄的 hidraw feature report（interface 2）直接驱动本体双马达，找不到时回退到 evdev `FF_RUMBLE`（外接/虚拟手柄）；
 - 默认随 `deck/dnf-start.sh` 启用，`DNF_VIBRATION=0` 禁用；daemon 或 DLL 失败不能阻断/影响游戏。
 
 不做：按键映射、连发、修改游戏/服务端/数据库、修改原 90JP MOD ZIP、绕过 1.8.1 管理页新版声明确认。首版不实现 `VEV_MOVE` 持续移动震动。
@@ -22,9 +22,9 @@
 |---|---|
 | 复用 90JP v3.0.2-hook-stable 采集 DLL，只替换传输层 | 保留已验证的 hook 锚点/签名/长度，匹配当前 `ARAD.exe` 样本（`91,197,440` / `91,209,728` 字节）；不修改游戏文件 |
 | DLL → 宿主机走 UDP `127.0.0.1:47990`，不用 Windows 共享内存 | 原 `Local\DfoVibrationShm` 无法跨出 Wine 容器，Windows 宿主也访问不到 Deck 手柄；容器 `--network=host` 可直接访问宿主回环 |
-| 守护进程跑在宿主机、以 `deck` 用户运行 | 容器未挂载 `/dev/input`、`/dev/hidraw`、`/dev/uinput`；宿主机游戏模式下 Steam Input 虚拟手柄对 `deck` 有读写 ACL；无需 root、无需改容器启动参数 |
-| 设备由 `/sys/class/input/event*` 自动发现 | 不写死 `/dev/input/eventN` 编号；优先名称含 `X-Box 360 pad` 且具备 `FF_RUMBLE`（bit 80，`0x50`）的可写设备，否则首个可写 `FF_RUMBLE` 设备 |
-| 任何设备/IO 错误停马达并安静降级 | `FFDevice` 失败先写停止事件（value=0）再关 fd；daemon 捕获错误后禁用后端继续空闲运行；找不到设备时记录日志并以 0 退出；`SIGTERM` 走优雅停止 |
+| 守护进程跑在宿主机、以 `deck` 用户运行 | 容器未挂载 `/dev/input`、`/dev/hidraw`、`/dev/uinput`；宿主机 `/dev/hidraw*` 与 evdev 节点对 `deck` 有读写 ACL；无需 root、无需改容器启动参数 |
+| 设备自动发现 | `auto` 优先扫描 `/sys/class/hidraw/hidraw*` 中 `HID_ID=0003:000028DE:00001205` 且 `HID_PHYS` 以 `/input2` 结尾的 Steam Deck 内置手柄（`/dev/hidrawN`，feature report `0xEB`）；找不到则扫描 `/sys/class/input/event*`，优先名称含 `X-Box 360 pad` 且具备 `FF_RUMBLE`（bit 80，`0x50`）的可写设备；都不写死编号 |
+| 任何设备/IO 错误停马达并安静降级 | `FFDevice` 失败先写停止事件（value=0）再关 fd；`SteamDeckHidrawDevice` 失败发零 rumble 报告再关 fd；daemon 捕获错误后禁用后端继续空闲运行；找不到设备时记录日志并以 0 退出；`SIGTERM` 走优雅停止 |
 | `max_strength` 是主强度缩放兼上限 | 任务 3 裁定：`min(max_strength, max(0, round(coef * gain * 100 * factor * max_strength / 100)))`。它按百分比整体缩放，同时限制 `gain > 1` 越界；`0` 静音、`50` 整体减半 |
 | 多脉冲每个马达取最大值 | AoE/连击并发时不相加，避免持续长震；每类事件有独立节流，单次循环最多接收 64 个数据报 |
 | 配置只用 TOML + 标准库校验 | 仅允许 `[vibration]` 表；未知键/类型/范围错误由 `vibration/config.py` 抛错，daemon 记录 `invalid config` 并退出码 2；缺文件/不传 `--config` 用默认值 |
@@ -37,8 +37,9 @@
 
 - 本机客户端：`~/.wine-90jp/drive_c/users/deck/Desktop/Games/dnf-90jp/DNF_JP_90_Full/ARAD.exe` = `91,197,440` 字节，匹配 90JP 采集 DLL 的两个已知样本之一。
 - 容器 `arad-web-srv` 使用 `--network=host`，挂载 `$HOME:$HOME`、`/tmp/.X11-unix`、PulseAudio、`/dev/snd`、`/dev/dri`、`/dev/ntsync`；**没有**挂载 `/dev/input`、`/dev/hidraw`、`/dev/uinput`。
-- 宿主机游戏模式下存在 Steam Input 虚拟手柄 `/dev/input/event10`（`Microsoft X-Box 360 pad 0`），`capabilities/ff` = `10000 0`（含 `FF_RUMBLE` bit 80），设备节点带 `deck` 用户读写 ACL；其他 `event*` 的 ff 均为 `0`。
-- 宿主机 evdev 检查（Task 4）：`find_rumble_device()` 选中 `/dev/input/event10`；`FFDevice` 上传并播放 `40/20`（120ms）、停止、关闭均无 `OSError`；宿主机 `--idle-exit` 检查（Task 5）日志出现 `using rumble device /dev/input/event10` 并以 0 退出。**物理马达体感尚未由人工确认**。
+- 宿主机游戏模式/桌面模式下，Steam Deck 内置手柄固定为 `/dev/hidraw*` 中 `HID_ID=0003:000028DE:00001205` 且 `HID_PHYS` 以 `/input2` 结尾的节点（本机为 `/dev/hidraw3`，`deck` 读写 ACL），支持 SDL/hid-steam 同款 `0xEB` rumble feature report。
+- 当 Steam Input 布局为键盘/鼠标时可能不存在虚拟 Xbox 手柄 `/dev/input/event10`；若存在且具备 `FF_RUMBLE`（bit 80，如 `10000 0`）则作为 evdev 回退目标。
+- 宿主机实测：键盘/鼠标 Steam Input 布局下无 `/dev/input/event10`，daemon 回退并选中 `/dev/hidraw3`（`using Steam Deck hidraw device /dev/hidraw3`），0xEB `left/right=30000/15000` 短脉冲 ioctl 成功；真实游戏事件链路待实机体验确认。
 - DLL 构建/打包（Task 6，临时 Fedora 44 容器 + `mingw32-gcc`）：
   - `vibration/dist/DfoVibrationDeck.dll`：PE32 i386，42,769 字节，导入 `KERNEL32.dll`、`WS2_32.dll`，导出 `AradPluginInitializeV1`/`AradPluginShutdownV1`/`VibPluginLoaded`/`VibPluginDeinit`；
   - `vibration/dist/deck-vibration-0.1.0.zip`：3 个条目（`version.json`、`collector/version.json`、`collector/DLL/DfoVibrationDeck.dll`），无 `.arad.json`；
@@ -55,12 +56,12 @@
               └─ 宿主机 vibration/daemon.py（deck 用户）
                     ├─ vibration/config.py  TOML 校验
                     ├─ vibration/mapping.py 节流/衰减/双马达混合
-                    └─ vibration/evdev_ff.py FF_RUMBLE（自动发现 /dev/input/eventN）
-                          └─ Steam Input 虚拟 Xbox 手柄 → Steam Deck 本体马达
+                    ├─ vibration/steamdeck_hidraw.py（优先：/dev/hidraw* interface 2 feature report）
+                    └─ vibration/evdev_ff.py FF_RUMBLE（回退：/dev/input/eventN）
 ```
 
 - 启动脚本集成：`deck/dnf-start.sh` 在服务端就绪后调用 `vibration_start`，`cleanup`/`--stop` 最先调用 `vibration_stop`；daemon 启动失败/缺脚本/缺 `python3` 只记日志，不阻断游戏。
-- daemon 每 `pulse_refresh_ms` 轮询一次，单次最多处理 64 个 UDP 数据报；输出变化才写设备，归零发送停止事件。
+- daemon 每 `pulse_refresh_ms` 轮询一次，单次最多处理 64 个 UDP 数据报；输出变化才写设备，非零输出按后端 `refresh_interval_ms`（hidraw 40ms）保持刷新，归零发送停止事件。
 
 ## 通信协议（DLL ↔ daemon）
 
