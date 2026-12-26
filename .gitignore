@@ -20,5 +20,7 @@ __pycache__/
 *.pyc
 .DS_Store
 
-# 震动 DLL 构建产物（见 vibration/dll/build.sh）
-vibration/dist/
+# 震动预构建产物体积小，随仓库分发；其他临时产物不入库
+vibration/dist/*
+!vibration/dist/DfoVibrationDeck.dll
+!vibration/dist/deck-vibration-0.1.0.zip

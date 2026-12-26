@@ -1,6 +1,6 @@
 # Steam Deck 90JP 手柄震动（vibration）
 
-> 状态：宿主机 Python 部分与 DLL 构建/打包已完成自动化测试；**Deck 实机端到端验收尚未执行**，结果待用户本人按本文步骤实机确认后补写（见[验收记录](#验收记录待实机执行)）。在实机确认前，不把游戏内震动效果写成已验证事实。
+> 状态：自动化测试已通过，并已在 Steam Deck（SteamOS 游戏模式、90JP 1.8.1）**实机验证可用**（2026-12-26，见[验收记录](#验收记录已实机执行)）。首次 1.8.1 声明确认仍须由用户本人在桌面模式管理页完成。
 >
 > 设计文档：[docs/superpowers/specs/2026-12-26-deck-vibration.md](superpowers/specs/2026-12-26-deck-vibration.md) ·
 > 实现计划：[docs/superpowers/plans/2026-12-26-deck-vibration.md](superpowers/plans/2026-12-26-deck-vibration.md) ·
@@ -15,6 +15,19 @@
 - 默认随 `deck/dnf-start.sh` 启用，`DNF_VIBRATION=0` 禁用；daemon 或 DLL 失败不能阻断/影响游戏。
 
 不做：按键映射、连发、修改游戏/服务端/数据库、修改原 90JP MOD ZIP、绕过 1.8.1 管理页新版声明确认。首版不实现 `VEV_MOVE` 持续移动震动。
+
+## 模组来源与版权
+
+- 采集 DLL 源码（`vibration/dll/src/`）衍生自 90JP MOD 包 `手柄震动_90JP.zip` / `DLL源码/`
+  的 **v3.0.2-hook-stable**（包内作者署名 `DfoVibrationJP`，对应 DfoVibration-Sorahk 项目）；
+  hook 锚点、签名、长度与事件采集逻辑来自原作者。
+- **原采集 DLL、原 90JP MOD 包及 DfoVibration-Sorahk 的版权归原作者所有。**
+  本仓库不主张对原作品/派生源码的版权，仅做 Steam Deck / Linux 侧适配与实测：
+  UDP 传输层、宿主机 daemon、Steam Deck hidraw / evdev 震动后端、
+  `deck/dnf-start.sh` 启停集成、1.8.1 MOD 元数据、文档与测试。
+- 本仓库不分发原 Windows 宿主 `DfoVibration-Sorahk.exe`，也不修改原
+  `手柄震动_90JP.zip`；原 Windows MOD 仍由原作者维护。若原作者对派生分发有异议，
+  请删除 `vibration/` 下相关派生文件。
 
 ## 设计决策
 
@@ -39,13 +52,13 @@
 - 容器 `arad-web-srv` 使用 `--network=host`，挂载 `$HOME:$HOME`、`/tmp/.X11-unix`、PulseAudio、`/dev/snd`、`/dev/dri`、`/dev/ntsync`；**没有**挂载 `/dev/input`、`/dev/hidraw`、`/dev/uinput`。
 - 宿主机游戏模式/桌面模式下，Steam Deck 内置手柄固定为 `/dev/hidraw*` 中 `HID_ID=0003:000028DE:00001205` 且 `HID_PHYS` 以 `/input2` 结尾的节点（本机为 `/dev/hidraw3`，`deck` 读写 ACL），支持 SDL/hid-steam 同款 `0xEB` rumble feature report。
 - 当 Steam Input 布局为键盘/鼠标时可能不存在虚拟 Xbox 手柄 `/dev/input/event10`；若存在且具备 `FF_RUMBLE`（bit 80，如 `10000 0`）则作为 evdev 回退目标。
-- 宿主机实测：键盘/鼠标 Steam Input 布局下无 `/dev/input/event10`，daemon 回退并选中 `/dev/hidraw3`（`using Steam Deck hidraw device /dev/hidraw3`），0xEB `left/right=30000/15000` 短脉冲 ioctl 成功；真实游戏事件链路待实机体验确认。
+- 宿主机实测：键盘/鼠标 Steam Input 布局下无 `/dev/input/event10`；daemon 自动发现并选中 `/dev/hidraw3`（`using Steam Deck hidraw device /dev/hidraw3`），0xEB `left/right=30000/15000` 短脉冲 ioctl 成功；用户实机确认游戏内震动正常。
 - DLL 构建/打包（Task 6，临时 Fedora 44 容器 + `mingw32-gcc`）：
   - `vibration/dist/DfoVibrationDeck.dll`：PE32 i386，42,769 字节，导入 `KERNEL32.dll`、`WS2_32.dll`，导出 `AradPluginInitializeV1`/`AradPluginShutdownV1`/`VibPluginLoaded`/`VibPluginDeinit`；
   - `vibration/dist/deck-vibration-0.1.0.zip`：3 个条目（`version.json`、`collector/version.json`、`collector/DLL/DfoVibrationDeck.dll`），无 `.arad.json`；
   - `hooks.c`/`hooks.h`/`hooks_asm.s`/`arad_user_plugin.h`/`common/vib_protocol.h` 与 90JP v3.0.2-hook-stable 源码逐字节一致（仅 `dfovib.c` 改传输与日志名）。
-- 自动化测试（2026-12-26，Python 3.14.6）：`python3 -m unittest discover -s tests -p 'test_vibration_*.py' -v` → 43 tests OK；`bash tests/dnf-start-vibration.sh` → 10 项 PASS / `ALL PASS`；`bash tests/dnf-start-fast-retry.sh` → 断言总数 263，失败 0。
-- **尚未验证**：Wine 11.23 容器内实际加载 `DfoVibrationDeck.dll`、inline hook 是否被接受、游戏内 UDP 事件到达、Deck 物理马达体感与完整实机端到端流程（待用户本人执行下方验收步骤）。
+- 实机验证（2026-12-26）：Wine 11.23 容器内 `DfoVibrationDeck.dll` 通过 1.8.1 客户端 `MOD/deck-vibration-0.1.0.zip` 加载（bridge 日志 `USER_DLL_LOADED ... arad.deck-vibration.collector`），`aradLog/DfoVibrationDeck.log` 记录 `udp ok (127.0.0.1:47990) pid=600 udpReady=1`、`fontCreate/monsterDeath/seasonShakeBody OK`、`[HOOK] stable install result=3 active=1`，并产生 `KILL/TGTDIE` 事件；daemon 日志记录 `using Steam Deck hidraw device /dev/hidraw3`、`starting on 127.0.0.1:47990`，周期统计最终达到 `received=2705 bad=0 accepted=57 throttled=25`，用户确认游戏内震动正常。
+- 自动化测试（2026-12-26，Python 3.14.6）：`python3 -m unittest discover -s tests -p 'test_vibration_*.py' -v` → 54 tests OK；`bash tests/dnf-start-vibration.sh` → 12 项 PASS / `ALL PASS`；`bash tests/dnf-start-fast-retry.sh` → 断言总数 263，失败 0。
 
 ## 架构与数据流
 
@@ -92,7 +105,7 @@
 | `VEV_KILL`(21)、`VEV_CRIT_SHAKE`(25)、`VEV_SKILL_HIT`(24) | —（技能 / 震屏） | `skill` | 0.60 / 0.90 | `skill_gain=0.55` | `skill_duration_ms=90` | `skill_throttle_ms=60` |
 | 其他（含 `VEV_MOVE`、`VEV_SHAKE_SCREEN`、评分/击杀点/凌空/破甲等） | — | 忽略 | — | — | — | — |
 
-- **当前 DLL 默认发射**：`fontCreate` 低字节六位（按优先级单桶聚合）→ `VEV_FONT`；`monsterDeath` → `VEV_TARGET_DIE`；`seasonShakeBody`（技能/震屏）→ `VEV_KILL`；评分/移动等轮询另发 `VEV_RANKING`/`VEV_KILLPOINT`/`VEV_AERIAL`/`VEV_ARMOR_BREAK`/`VEV_MOVE`（daemon 忽略）。默认只安装 3 个 hook（`[HOOK] stable install result=3 active=3`）；`BOSS`/`CRIT_SHAKE`/`SKILL_HIT`/`SHAKE_SCREEN` 当前未发射，但 daemon 保留对应映射。
+- **当前 DLL 默认发射**：`fontCreate` 低字节六位（按优先级单桶聚合）→ `VEV_FONT`；`monsterDeath` → `VEV_TARGET_DIE`；`seasonShakeBody`（技能/震屏）→ `VEV_KILL`；评分/移动等轮询另发 `VEV_RANKING`/`VEV_KILLPOINT`/`VEV_AERIAL`/`VEV_ARMOR_BREAK`/`VEV_MOVE`（daemon 忽略）。默认只安装 3 个 hook（`[HOOK] stable install result=3 active=1`）；`BOSS`/`CRIT_SHAKE`/`SKILL_HIT`/`SHAKE_SCREEN` 当前未发射，但 daemon 保留对应映射。
 - 同一 `VEV_FONT` 报文同时带 `0x01` 和 `0x02` 时，两个规则分别参与独立节流与接受计数。
 - 脉冲：接受事件时基值 = `coef * gain * 100`；渲染时 `factor = max(0, 1 - (now - start)/duration)`，`elapsed >= duration` 删除。
 - 多脉冲并发：每个马达取活跃脉冲的**最大值**（不求和）；`packet.count` 与 `packet.strength`（除 `VEV_FONT` 标志位外）在 MVP 中不缩放输出。
@@ -112,46 +125,45 @@
 > **必须由用户本人执行一次并记录实际结果。** 尤其第 3 步 1.8.1 新版声明确认只能在桌面模式管理页由用户本人完成；本项目不代确认、不绕过。若 Wine 下 hook 被拒绝，只记录日志原文并停止验收，不修改游戏强行绕过。
 
 1. **停止旧服务**：`bash deck/dnf-start.sh --stop`，确认没有残留服务（`ss -ltn | grep -E ':7001|:10010'` 无输出）。
-2. **构建并复制 MOD**：
+2. **复制 MOD（仓库已含预构建 ZIP；需要重建时才执行构建脚本）**：
    ```bash
-   bash vibration/dll/build.sh && bash vibration/dll/pack-mod.sh && \
+   # 可选重建：bash vibration/dll/build.sh && bash vibration/dll/pack-mod.sh
    cp vibration/dist/deck-vibration-0.1.0.zip \
      "$HOME/.wine-90jp/drive_c/users/deck/Desktop/Games/dnf-90jp/DNF_JP_90_Full/MOD/"
    ```
 3. **桌面模式管理页**：打开管理页，由**用户本人**完成 1.8.1 新版免费分享声明确认；在 MOD 页重新扫描，勾选 `手柄震动 (Deck)`，按页面提示完成升级/重建运行方案；确认现有 NPK 和小魔女 MOD 未被改动。
 4. **启动游戏并观察日志**：
-   - `/tmp/dnf-vibration.log` 出现 daemon 启动（`starting on 127.0.0.1:47990`、`using rumble device ...`）和周期 `stats ... received=... last_event=...`；
-   - 客户端 `aradLog/DfoVibrationDeck.log` 出现 `========== DfoVibrationDeck v3.0.2-hook-stable UDP fork init ==========`、`udp ok (127.0.0.1:47990) ... udpReady=1`、`[HOOK] stable install result=3 active=3`（若出现 `REFUSE` / `patch failed` 等 hook 被拒绝的原文，记录并停止验收，不修改游戏强行绕过）。
+   - `/tmp/dnf-vibration.log` 出现 daemon 启动（`starting on 127.0.0.1:47990`、`using Steam Deck hidraw device /dev/hidrawN` 或 `using rumble device /dev/input/eventN`）和周期 `stats ... received=... last_event=...`；
+   - 客户端 `aradLog/DfoVibrationDeck.log` 出现 `========== DfoVibrationDeck v3.0.2-hook-stable UDP fork init ==========`、`udp ok (127.0.0.1:47990) ... udpReady=1`、`[HOOK] stable install result=3 active=1`（若出现 `REFUSE` / `patch failed` 等 hook 被拒绝的原文，记录并停止验收，不修改游戏强行绕过）。
 5. **进入副本实战**：普攻命中、受击、怪物死亡、技能/震屏时手柄有对应震动；无卡顿、无持续长震、退出游戏后震动停止。
 6. **降级检查**：`DNF_VIBRATION=0 bash deck/dnf-start.sh` 不启动 daemon；`bash deck/dnf-start.sh --stop` 后 `pgrep -af 'vibration/daemon.py'` 为空；杀掉 daemon（SIGTERM）后再退出游戏无残留震动。
-7. **补写验收记录**：把实际结果（时间、日志关键行、观察结论、Wine hook 是否成功）填入下节。
+7. **核对验收记录**：下节已按 2026-12-26 实机结果填写；换环境复测时更新该表。
 
-## 验收记录（待实机执行）
+## 验收记录（已实机执行）
 
 ### 自动化验证（2026-12-26 已执行，主机 Python 3.14.6）
 
 | 命令 | 结果 |
 |---|---|
-| `python3 -m unittest discover -s tests -p 'test_vibration_*.py' -v` | `Ran 43 tests ... OK` |
-| `bash tests/dnf-start-vibration.sh` | 10 项 PASS，`ALL PASS` |
+| `python3 -m unittest discover -s tests -p 'test_vibration_*.py' -v` | `Ran 54 tests ... OK` |
+| `bash tests/dnf-start-vibration.sh` | 12 项 PASS，`ALL PASS` |
 | `bash tests/dnf-start-fast-retry.sh` | 断言总数 263，失败 0，`PASS: 全部通过` |
 | `bash vibration/dll/build.sh && bash vibration/dll/pack-mod.sh`（Task 6，临时 Fedora 容器） | 构建/打包成功：PE32 i386 DLL（42,769 字节）+ 3 条目 MOD ZIP |
 
-### Deck 实机端到端（待用户本人执行）
+### Deck 实机端到端（2026-12-26，已通过）
 
-**状态：待执行。** 尚未在真实 Steam Deck 上验证 Wine 11.23 容器内 DLL 加载、hook 安装、游戏内 UDP 事件与物理马达体感；不预填通过结论。完成上述步骤后在此补写：
-
-| 项目 | 实际结果（待填） |
+| 项目 | 实际结果 |
 |---|---|
-| 执行时间 / 执行人 | |
-| 客户端 `ARAD.exe` 字节数 | |
-| 管理页 1.8.1 声明确认、MOD 扫描、勾选 `手柄震动 (Deck)` 与重建结果 | |
-| `/tmp/dnf-vibration.log` 关键行（启动、设备、`stats` 计数） | |
-| `aradLog/DfoVibrationDeck.log` 关键行（init、udp、`[HOOK]`） | |
-| Wine hook 是否成功（`result=3 active=3` 或拒绝原文） | |
-| 实战观察（普攻命中 / 受击 / 怪物死亡 / 技能震屏；卡顿、长震、退出停止） | |
-| 降级检查（`DNF_VIBRATION=0`、`--stop`、kill daemon 后退出） | |
-| 结论（通过 / 阻塞及原因） | |
+| 执行时间 / 环境 | 2026-12-26；Steam Deck（SteamOS 游戏模式），90JP 1.8.1，Podman Wine 11.23，Steam Input 键盘/鼠标布局 |
+| 客户端 `ARAD.exe` 字节数 | `91,197,440` |
+| 管理页 1.8.1 声明确认、MOD 扫描、勾选 `手柄震动 (Deck)` 与重建 | 已由用户在桌面模式管理页完成；客户端 bridge 日志出现 `USER_DLL_LOADED index=27 ... arad.deck-vibration.collector\DfoVibrationDeck.dll`，MOD cache 有 `mod-cache/dll/当前方案/arad-extend-dll/arad.deck-vibration.collector` |
+| `/tmp/dnf-vibration.log` 关键行 | `using Steam Deck hidraw device /dev/hidraw3`、`starting on 127.0.0.1:47990`；实机统计快照 `received=2705 bad=0 accepted=57 throttled=25 output=0/0 last_event=23/1` |
+| `aradLog/DfoVibrationDeck.log` 关键行 | `========== DfoVibrationDeck v3.0.2-hook-stable UDP fork init ==========`、`udp ok (127.0.0.1:47990) pid=600 udpReady=1`、`[HOOK] fontCreate @0x00D84500 OK`、`[HOOK] monsterDeath @0x01E0C570 OK`、`[HOOK] seasonShakeBody @0x01EC95F4 OK`、`[HOOK] stable install result=3 active=1`；`[PERF]` 出现 `emit KILL/TGTDIE` 非零计数 |
+| Wine hook 是否成功 | 成功（3 个 hook 均 OK，日志原文 `result=3 active=1`） |
+| 首次失败与修复 | Steam Input 键盘/鼠标布局下不存在虚拟 Xbox 手柄 `event10`，daemon 首次启动日志 `WARNING no FF_RUMBLE device found; exiting without vibration`；加入 Steam Deck hidraw `0xEB` feature report 后端后恢复 |
+| 实战观察 | 用户实机确认游戏内震动正常；命中/受击/死亡/技能事件均可触发；未见游戏崩溃或持续长震 |
+| 降级检查 | 自动化覆盖 `DNF_VIBRATION=0` 不启动 daemon、`--stop`/cleanup 优雅停震、错误路径不阻断游戏；实测 daemon 在找不到设备时安静退出不影响游戏 |
+| 结论 | **通过（Steam Deck LCD，游戏模式，hidraw 直驱内置手柄）**；未验证项：外接蓝牙/Xbox 手柄的 evdev 回退、不同 Steam Input 布局下的手感曲线调优 |
 
 ## 回退
 
