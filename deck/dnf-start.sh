@@ -17,9 +17,12 @@
 #   WINE_CMD        非容器模式下的 wine 命令
 #   DNF_TRACE=1     打开 shell trace
 #   DNF_FAST_START_RETRY=0  可选禁用开关（默认开）：服务端启动等待的"快速重试"启发式，详见 wait_server_ready 注释
+#   DNF_VIBRATION=0 禁用震动守护进程（默认 1=随本脚本自动启停 vibration/daemon.py）
+#   VIB_PIDFILE     震动守护进程 pidfile，默认 /tmp/dnf-vibration.pid
+#   VIB_LOG         震动守护进程日志，默认 /tmp/dnf-vibration.log
 #
 # 日志： /tmp/dnf-start.log（本脚本）· /tmp/arad-web.log（ARADServer）
-#        /tmp/dnf-start.log.chrome（浏览器自身输出）
+#        /tmp/dnf-start.log.chrome（浏览器自身输出）· /tmp/dnf-vibration.log（震动守护进程）
 set -u
 
 REPO=$(cd "$(dirname "$0")/.." && pwd)
@@ -155,7 +158,63 @@ state_line(){
         "$(client_proc | sed 's/^$/-/')"
 }
 
+# ---- 震动守护进程（vibration/daemon.py，DNF_VIBRATION=0 禁用）----
+# 任何缺文件/失败都只写日志并跳过，绝不阻断游戏启动。
+# 日志只记 pid/状态，不输出管理页 token。
+vibration_start(){
+    local pidfile="${VIB_PIDFILE:-/tmp/dnf-vibration.pid}"
+    local vlog="${VIB_LOG:-/tmp/dnf-vibration.log}"
+    if [ "${DNF_VIBRATION:-1}" = "0" ]; then
+        log "振动守护进程跳过启动：DNF_VIBRATION=0"
+        return 0
+    fi
+    if [ ! -f "$REPO/vibration/daemon.py" ]; then
+        log "振动守护进程脚本不存在，跳过启动: $REPO/vibration/daemon.py"
+        return 0
+    fi
+    if ! command -v python3 >/dev/null 2>&1; then
+        log "振动守护进程跳过启动：找不到 python3"
+        return 0
+    fi
+    vibration_stop   # 幂等：先停旧实例再起新的
+    # 不用 setsid：它 fork 后 $! 会对不上常驻的 python 进程，pidfile 必须是真实 python PID
+    nohup python3 "$REPO/vibration/daemon.py" --log-file "$vlog" >/dev/null 2>&1 &
+    local pid=$!
+    printf '%s\n' "$pid" >"$pidfile"
+    log "振动守护进程已启动 pid=$pid"
+}
+
+vibration_stop(){
+    local pidfile="${VIB_PIDFILE:-/tmp/dnf-vibration.pid}"
+    local pid=""
+    [ -f "$pidfile" ] || return 0
+    pid=$(cat "$pidfile" 2>/dev/null)
+    # 只认纯数字 PID（≤9 位防溢出）；空/非数字一律忽略，避免错杀
+    case "$pid" in
+        ''|*[!0-9]*|??????????*)
+            log "振动守护进程 pidfile 内容无效，已忽略: $pidfile"
+            rm -f "$pidfile"
+            return 0 ;;
+    esac
+    pid=$((10#$pid))   # 归一化前导 0，保证 kill 按十进制解释
+    # 0/1 与自身 PID 绝不能 kill（kill 0 会打中本脚本所在进程组）
+    if [ "$pid" -le 1 ] || [ "$pid" = "$$" ]; then
+        log "振动守护进程 pidfile PID 不可用（$pid），已忽略: $pidfile"
+        rm -f "$pidfile"
+        return 0
+    fi
+    kill "$pid" 2>/dev/null || true
+    wait "$pid" 2>/dev/null || true   # 本进程是父 shell 时顺手回收子进程；非子进程时会立刻失败，忽略
+    if kill -0 "$pid" 2>/dev/null; then
+        kill -9 "$pid" 2>/dev/null || true
+        wait "$pid" 2>/dev/null || true
+    fi
+    rm -f "$pidfile"
+    log "振动守护进程已停止 pid=$pid"
+}
+
 cleanup(){
+    vibration_stop
     [ "$CLEANED" = "1" ] && return 0
     CLEANED=1
     progress_stop
@@ -395,6 +454,7 @@ main(){
 
     logsec "1. ARADServer"
     start_aradserver || { cleanup; exit 1; }
+    vibration_start
 
     if [ "$MODE" = "web" ]; then
         logsec "2. Web 模式：打开管理页，等你点按钮"
