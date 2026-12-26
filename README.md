@@ -105,6 +105,7 @@ evidence/shots/            # 各阶段验证截图
 - [全部文档索引](docs/README.md)
 - [版本升级备注](docs/version-upgrades.md)：各版本实测变更、升级步骤与坑（只收录验证过的）
 - [Steam Deck 手柄震动](docs/vibration.md)：90JP 采集 DLL（衍生自原作者 MOD，版权归原作者）+ 宿主机 Steam Deck hidraw/evdev 适配、协议/映射、安装验收记录与回退（2026-12-26 实机通过）
+- [Steam Deck 键位映射](deck/controller/README.md)：当前在用的 `dnf-steamdeck01.vdf`；需在游戏键位设置中将 `//IOUT` 绑定到数字 `7`（唯一需要搭配的游戏设置）
 
 ## 致谢
 

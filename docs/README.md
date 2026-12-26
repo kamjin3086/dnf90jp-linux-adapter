@@ -12,6 +12,8 @@
 | [../deck/README.md](../deck/README.md) | **启动器用法（推荐先看）**：桌面模式=管理页构建 MOD，游戏模式=一键进游戏 |
 | [deck-validation.md](deck-validation.md) | Steam Deck 实机验证记录（wine-env 11.23 容器）：全链路结果、截图、SNMP 取 MAC 崩溃的根因与修复 |
 | [version-upgrades.md](version-upgrades.md) | 版本升级备注（实测过的迁移；含 1.8.1 测试版升级步骤、已验证项与尚未确认的选服/Deck 范围） |
+| [Steam Deck 键位映射](../deck/controller/README.md) | 当前使用的 Steam Deck 控制器布局 `dnf-steamdeck01.vdf` 与导入说明；需在游戏内将 `//IOUT` 绑定数字 `7` |
+| [Steam Deck 本地排错历史笔记](../DECK-LOCAL-NOTES.md) | 2026-12-12 本地部署/排错归档（历史参考，后续问题已修复） |
 | [vibration.md](vibration.md) | Steam Deck 手柄震动：设计决策、模组来源与版权、UDP 协议与事件映射、安装/构建、Deck 实机验收记录与回退（2026-12-26 已实测） |
 
 根目录 [README.md](../README.md) 是部署快速上手；以上两篇是深入说明。
