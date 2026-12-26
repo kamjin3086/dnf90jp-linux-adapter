@@ -10,6 +10,9 @@
 #   - 不传 --config，或指定的文件不存在时，使用下面列出的默认值。
 #   - 当前 deck/dnf-start.sh 以默认值启动 daemon（不传 --config）；自定义配置请手动带
 #     --config 运行 daemon。
+#   - 若已用 deck/dnf-start.sh 自动启动 daemon（默认 DNF_VIBRATION=1），手动运行前请先设
+#     DNF_VIBRATION=0 或执行 bash deck/dnf-start.sh --stop，否则两个 daemon 会争用 47990
+#     端口（后启动者因 bind 失败退出）。
 
 [vibration]
 # 是否启用震动守护进程（true/false；默认 true）

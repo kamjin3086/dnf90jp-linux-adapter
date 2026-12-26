@@ -59,7 +59,7 @@
 - 设备发现：扫描 `/sys/class/input/event*`，读取 `device/name` 与 `capabilities/ff`，检查 `FF_RUMBLE`（bit 80，`0x50`）并确认 `/dev/input/eventN` 可写；优先名称包含 `X-Box 360 pad` 的设备，否则第一个具备 FF_RUMBLE 的设备。
 - 使用 ctypes 调 Linux `EVIOCSFF` 上传 `FF_RUMBLE` 效果（`strong_magnitude`/`weak_magnitude` 0..65535），写 `input_event(EV_FF, effect_id, 1)` 播放；更新强度时重新上传并播放；停止写 value=0；关闭 fd。
 - 任何 ioctl/写失败都尝试停止并关闭设备（绝不让马达卡在开启状态），daemon 记录错误并降级为无震动，不崩溃、不阻塞游戏。
-- 设备拔插/编号变化通过重新发现处理；找不到设备时记录日志并安静退出（集成脚本不报错）。
+- 设备发现只在 daemon 启动时执行一次；找不到设备时记录日志并以退出码 0 退出（集成脚本不报错）。运行中设备失败（ioctl/写失败）时停马达、关闭设备并禁用震动后端，daemon 继续运行；不做热插拔重新发现，设备在 daemon 启动后才接入/切换时需重启 daemon。
 
 ## 组件文件
 

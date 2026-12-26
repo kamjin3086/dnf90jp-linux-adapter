@@ -11,8 +11,9 @@ _STRUCT = struct.Struct("<4sBBHII")
 
 # Event types, mirrored from 90JP VEV_* constants.
 VEV_TARGET_DIE = 2
-VEV_RANKING = 8
+VEV_RATING = 8
 VEV_FONT = 10
+VEV_RANKING = 11
 VEV_KILLPOINT = 12
 VEV_FINAL_KILL = 17
 VEV_AERIAL = 18

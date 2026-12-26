@@ -203,6 +203,14 @@ vibration_stop(){
         rm -f "$pidfile"
         return 0
     fi
+    # PID 复用保护：pidfile 里的 PID 可能已被无关进程复用；命令行不含
+    # vibration/daemon.py 时只清 pidfile、不 kill（/proc 不可读时退回原逻辑）。
+    if [ -r "/proc/$pid/cmdline" ] && \
+       ! tr '\0' ' ' 2>/dev/null <"/proc/$pid/cmdline" | grep -qF "vibration/daemon.py"; then
+        log "振动守护进程 PID 已被其它进程复用（$pid），跳过 kill 并清理 pidfile: $pidfile"
+        rm -f "$pidfile"
+        return 0
+    fi
     # 先 SIGTERM 并最多等 2 秒，给 daemon 走优雅收尾（停马达 + 关 fd）；
     # 不能立刻 kill -9：非子进程时 wait 会立即返回（127），过早 SIGKILL 会跳过马达复位。
     kill "$pid" 2>/dev/null || true
@@ -427,6 +435,7 @@ main(){
     if [ "$MODE" != "stop" ]; then
         if [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE" 2>/dev/null)" 2>/dev/null; then
             echo "[dnf-start] 已有实例在运行（pid $(cat "$PIDFILE")）。要强制停：$0 --stop" >&2
+            trap - EXIT INT TERM   # 不触发本实例的 cleanup（否则会停掉运行中实例的 daemon/服务）
             exit 0
         fi
         printf '%s\n' "$$" >"$PIDFILE"

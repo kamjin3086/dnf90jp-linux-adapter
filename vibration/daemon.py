@@ -82,8 +82,11 @@ class VibrationDaemon:
         self._last_event: tuple[int, int] | None = None
         if sock is None:
             sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-            sock.bind(("127.0.0.1", config.port))
+            try:
+                sock.bind(("127.0.0.1", config.port))
+            except OSError:
+                sock.close()
+                raise
         self.sock = sock
         self.sock.setblocking(False)
 

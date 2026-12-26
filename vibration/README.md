@@ -113,6 +113,7 @@ bash deck/dnf-start.sh --stop   # 手动清场（停 daemon + 服务端），幂
 | 怀疑 UDP 链路但不确定设备 | 先 `DNF_VIBRATION=0` 避免脚本自动起，再 `python3 vibration/daemon.py --dry-run --log-file /tmp/dnf-vibration-dry.log`，进游戏后看日志是否出现 `received=` 递增 |
 | 卡持续震动 | 立即 `bash deck/dnf-start.sh --stop`（脚本先发 SIGTERM，daemon 会停马达并关设备）；或 `kill "$(cat /tmp/dnf-vibration.pid)"`，不要先 `kill -9`（会跳过优雅停止）。确认 `pgrep -af 'vibration/daemon.py'` 为空；仍异常则取消勾选/移除 MOD ZIP，并设 `DNF_VIBRATION=0` |
 | daemon 配置报错 | `/tmp/dnf-vibration.log` 出现 `invalid config ...`，daemon 退出码 2；修正 TOML 后重试，游戏本身不受影响 |
+| 控制器在 daemon 启动后才连接/切换，日志里没有可用设备或震动无效 | daemon 只在启动时发现一次 evdev 设备，不做热插拔重新发现；连接好手柄后重跑 `bash deck/dnf-start.sh`（或重启 daemon）重新发现 |
 | 输出有变化但体感弱 | 检查日志 `output=` 与配置 `max_strength`/各类 `*_gain`；示例默认值偏保守 |
 
 ## 回退

@@ -105,6 +105,16 @@ class DaemonTests(unittest.TestCase):
         self.assertEqual(bad.calls, [(55, 100)])
         self.assertEqual(self.daemon.backend_errors, 1)
 
+    def test_second_daemon_cannot_bind_same_port(self):
+        port = free_udp_port()
+        cfg = VibrationConfig(port=port)
+        first = VibrationDaemon(cfg, NullBackend())
+        try:
+            with self.assertRaises(OSError):
+                VibrationDaemon(cfg, NullBackend())
+        finally:
+            first.shutdown()
+
     def test_run_forever_stops_and_closes_on_stop_requested(self):
         recorder = FakeBackend()
         daemon = VibrationDaemon(self.daemon.config, recorder, sock=self.srv)

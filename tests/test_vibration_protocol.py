@@ -8,6 +8,8 @@ from vibration.protocol import (
     DEFAULT_PORT,
     PACKET_SIZE,
     VEV_FONT,
+    VEV_RANKING,
+    VEV_RATING,
     FONT_FLAG_PLAYER_ATTACK,
     VibPacket,
     encode_packet,
@@ -20,6 +22,8 @@ class ProtocolTests(unittest.TestCase):
         self.assertEqual(DEFAULT_PORT, 47990)
         self.assertEqual(PACKET_SIZE, 16)
         self.assertEqual(VEV_FONT, 10)
+        self.assertEqual(VEV_RATING, 8)
+        self.assertEqual(VEV_RANKING, 11)
         self.assertEqual(FONT_FLAG_PLAYER_ATTACK, 0x01)
 
     def test_roundtrip(self):

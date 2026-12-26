@@ -136,6 +136,19 @@ if command -v setsid >/dev/null 2>&1; then
 fi
 pass "abnormal pidfiles are ignored safely"
 
+# ---- 6b. PID 复用保护：pidfile 指向无关进程时不 kill，只清 pidfile ----
+sleep 30 &
+other_pid=$!
+printf '%s\n' "$other_pid" >"$VIB_PIDFILE"
+: >"$DNF_START_LOG"
+vibration_stop || fail "reused pid vibration_stop returned nonzero"
+kill -0 "$other_pid" 2>/dev/null || fail "reused pid: unrelated process was killed"
+[ ! -f "$VIB_PIDFILE" ] || fail "reused pid: pidfile not removed"
+grep -qF "PID 已被其它进程复用" "$DNF_START_LOG" || fail "reused pid: warning missing"
+kill "$other_pid" 2>/dev/null || true
+wait "$other_pid" 2>/dev/null || true
+pass "vibration_stop refuses to kill unrelated reused PID"
+
 # ---- 7. cleanup() 调用 vibration_stop（非本实例容器也停 daemon）----
 vibration_start || fail "vibration_start before cleanup test failed"
 pid3=$(cat "$VIB_PIDFILE")
@@ -196,6 +209,47 @@ else
     [ "$rc" = "1" ] || fail "start_aradserver failure should exit 1, got rc=$rc"
     [ -f "$VIB_PIDFILE" ] && fail "failed start_aradserver must not start vibration daemon"
     pass "start_aradserver failure exits 1 without starting daemon"
+
+    # ---- 8b. 单实例守卫生效时不得触发 EXIT trap 杀掉运行中的 daemon（I1 回归）----
+    rm -f "$VIB_PIDFILE"
+    : >"$VIB_LOG"
+    : >"$DNF_START_LOG"
+    vibration_start || fail "existing-instance setup: vibration_start failed"
+    daemon_pid=$(cat "$VIB_PIDFILE")
+    kill -0 "$daemon_pid" 2>/dev/null || fail "existing-instance setup: daemon not alive"
+    sleep 30 &
+    fake_pid=$!
+    printf '%s\n' "$fake_pid" >/tmp/dnf-start.pid
+    rc=0
+    (
+        trap cleanup EXIT INT TERM
+        MODE=web
+        DNF_KEEP_SERVER=0
+        start_aradserver(){ return 1; }
+        make_xdg_shim(){ :; }
+        sync_xauth(){ :; }
+        env_dump(){ :; }
+        open_web(){ :; }
+        wait_window(){ return 0; }
+        client_window(){ :; }
+        client_proc(){ :; }
+        state_line(){ echo stub; }
+        touch_active(){ :; }
+        sleep(){ :; }
+        main
+    ) >"$TMP/dup.out" 2>&1 || rc=$?
+    kill "$fake_pid" 2>/dev/null || true
+    wait "$fake_pid" 2>/dev/null || true
+    [ "$rc" = "0" ] || fail "existing-instance guard should exit 0, got rc=$rc"
+    grep -qF "已有实例在运行" "$TMP/dup.out" || fail "existing-instance guard message missing"
+    [ -f "$VIB_PIDFILE" ] || fail "existing-instance guard removed daemon pidfile"
+    [ "$(cat "$VIB_PIDFILE")" = "$daemon_pid" ] || fail "existing-instance guard changed daemon pidfile"
+    kill -0 "$daemon_pid" 2>/dev/null || fail "existing-instance guard killed running daemon"
+    [ "$(cat /tmp/dnf-start.pid)" = "$fake_pid" ] || fail "existing-instance guard should leave running instance pidfile intact"
+    rm -f /tmp/dnf-start.pid
+    vibration_stop || fail "existing-instance cleanup stop failed"
+    wait_dead "$daemon_pid" || fail "existing-instance cleanup left daemon alive"
+    pass "existing-instance guard exits 0 without stopping running daemon"
 fi
 
 # ---- 9. 非子进程停止：必须给 daemon SIGTERM 优雅收尾的机会，不能直接 SIGKILL ----

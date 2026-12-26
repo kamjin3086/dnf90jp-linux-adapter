@@ -13,7 +13,6 @@ EVIOCRMFF = 0x40044581
 
 _XBOX_NAME_FRAGMENT = "X-Box 360 pad"
 _INPUT_EVENT = struct.Struct("<qqHHi")
-_RUMBLE_WORD = FF_RUMBLE // 64
 
 
 class RumbleDeviceError(RuntimeError):
