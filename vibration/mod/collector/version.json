@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "kind": "mod",
+  "id": "arad.deck-vibration.collector",
+  "name": "震动事件采集 (Deck)",
+  "version": "0.1.0",
+  "dll": {
+    "entry": "DfoVibrationDeck.dll"
+  }
+}

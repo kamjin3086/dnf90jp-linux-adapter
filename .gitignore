@@ -19,3 +19,6 @@ shots-tmp/
 __pycache__/
 *.pyc
 .DS_Store
+
+# 震动 DLL 构建产物（见 vibration/dll/build.sh）
+vibration/dist/

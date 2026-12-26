@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "kind": "collection",
+  "id": "arad.deck-vibration",
+  "name": "手柄震动 (Deck)",
+  "version": "0.1.0",
+  "moduleOrder": ["arad.deck-vibration.collector"]
+}
