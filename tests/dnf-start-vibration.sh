@@ -13,10 +13,19 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 TMP=$(mktemp -d "${TMPDIR:-/tmp}/dnf-vibration-test.XXXXXX")
 mkdir -p "$TMP/repo/vibration"
 cat >"$TMP/repo/vibration/daemon.py" <<'PY'
-import os, sys, time
+import os, signal, sys, time
 log = sys.argv[sys.argv.index("--log-file")+1] if "--log-file" in sys.argv else "/dev/null"
-with open(log, "a", encoding="utf-8") as f:
-    f.write("stub-daemon-started pid=%d args=%s\n" % (os.getpid(), " ".join(sys.argv[1:])))
+def append(line):
+    with open(log, "a", encoding="utf-8") as f:
+        f.write(line + "\n")
+def on_term(signum, frame):
+    # 模拟真实 daemon 的优雅收尾（停马达 + 关 fd 需要一点时间）：
+    # 若被 SIGKILL 直接打死，marker 会缺失——测试凭此区分 SIGTERM 与 SIGKILL
+    time.sleep(0.2)
+    append("stub-daemon-graceful-stop pid=%d" % os.getpid())
+    sys.exit(0)
+signal.signal(signal.SIGTERM, on_term)
+append("stub-daemon-started pid=%d args=%s" % (os.getpid(), " ".join(sys.argv[1:])))
 time.sleep(30)
 PY
 
@@ -188,5 +197,27 @@ else
     [ -f "$VIB_PIDFILE" ] && fail "failed start_aradserver must not start vibration daemon"
     pass "start_aradserver failure exits 1 without starting daemon"
 fi
+
+# ---- 9. 非子进程停止：必须给 daemon SIGTERM 优雅收尾的机会，不能直接 SIGKILL ----
+# 场景：另开一个进程（独立 --stop / 另一实例）调 vibration_stop，daemon 不是调用者的子进程。
+: >"$VIB_LOG"
+: >"$DNF_START_LOG"
+rm -f "$VIB_PIDFILE"
+# 用一次性的 bash -c 启动后立刻退出，让桩 daemon 被 init 接管（不是测试 shell 的子进程）
+bash -c 'nohup python3 "$1" --log-file "$2" >/dev/null 2>&1 & printf "%s\n" "$!" >"$3"' _ \
+    "$TMP/repo/vibration/daemon.py" "$VIB_LOG" "$VIB_PIDFILE"
+[ -f "$VIB_PIDFILE" ] || fail "non-child setup: pidfile missing"
+pid5=$(cat "$VIB_PIDFILE")
+wait_stub_log || fail "non-child setup: daemon did not start"
+kill -0 "$pid5" 2>/dev/null || fail "non-child setup: daemon not alive"
+if [ "$(ps -o ppid= -p "$pid5" 2>/dev/null | tr -d ' ')" = "$$" ]; then
+    fail "non-child setup: daemon is still a child of the test shell"
+fi
+vibration_stop || fail "non-child vibration_stop returned nonzero"
+[ ! -f "$VIB_PIDFILE" ] || fail "non-child: pidfile not removed"
+wait_dead "$pid5" || fail "non-child: daemon still alive after stop"
+grep -qF "stub-daemon-graceful-stop pid=$pid5" "$VIB_LOG" \
+    || fail "non-child daemon did not get graceful SIGTERM stop (was killed too early)"
+pass "non-child vibration_stop delivers SIGTERM and daemon exits gracefully"
 
 echo "ALL PASS"

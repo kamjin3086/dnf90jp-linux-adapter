@@ -203,12 +203,13 @@ vibration_stop(){
         rm -f "$pidfile"
         return 0
     fi
+    # 先 SIGTERM 并最多等 2 秒，给 daemon 走优雅收尾（停马达 + 关 fd）；
+    # 不能立刻 kill -9：非子进程时 wait 会立即返回（127），过早 SIGKILL 会跳过马达复位。
     kill "$pid" 2>/dev/null || true
-    wait "$pid" 2>/dev/null || true   # 本进程是父 shell 时顺手回收子进程；非子进程时会立刻失败，忽略
-    if kill -0 "$pid" 2>/dev/null; then
-        kill -9 "$pid" 2>/dev/null || true
-        wait "$pid" 2>/dev/null || true
-    fi
+    local i=0
+    while [ "$i" -lt 40 ] && kill -0 "$pid" 2>/dev/null; do sleep 0.05; i=$((i+1)); done
+    if kill -0 "$pid" 2>/dev/null; then kill -9 "$pid" 2>/dev/null || true; fi
+    wait "$pid" 2>/dev/null || true   # 仅回收已死子进程；非子进程立即返回
     rm -f "$pidfile"
     log "振动守护进程已停止 pid=$pid"
 }
